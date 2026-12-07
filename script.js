@@ -1709,6 +1709,9 @@ function initAnalytics() {
     if (p) {
       const project = label(p);
       trackEvent(`Opened: ${project}`);
+      // the same open as one event with a "project" property: Umami's Properties view (Events → Properties →
+      // "Project opened" → project) then lists every project with its count for whatever day / range is picked
+      trackEvent("Project opened", { project });
       const body = $(".win-body", el);
       let done = false;
       body?.addEventListener("scroll", () => {
