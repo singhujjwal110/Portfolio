@@ -589,7 +589,7 @@ button { font: inherit; }
   .menubar { padding: env(safe-area-inset-top) 6px 0; justify-content: flex-end; }
   .mb-left { display: none; }
   .desktop { overflow-y: auto; }
-  .wallpaper { inset: -16px 0; }
+  .wallpaper { position: fixed; inset: -16px 0; }   /* stays put while the home screen scrolls */
   .figure { height: auto; width: 108vw; bottom: 0; opacity: .9; }
   .icons {
     position: relative; inset: auto; min-height: 100%;
@@ -611,6 +611,14 @@ button { font: inherit; }
   .win-tools .mac-btn { padding: 0 10px; }
   .meta { grid-template-columns: 1fr; }
   .widget, .widget.expanded { position: static; grid-column: 1 / -1; width: 100%; max-width: 340px; justify-self: center; touch-action: auto; margin-bottom: 6px; }
+  /* phone widget: title + Shuffle on top, then one straight row of 3 portraits (the 4th is hidden) */
+  .widget { display: flex; flex-direction: column; gap: 12px; padding: 14px 13px 13px; order: 1; margin: 8px 0 0; }   /* order: after the projects */
+  .widget-foot { order: -1; padding: 0 1px 0 4px; }
+  .widget-text b { display: flex; align-items: center; gap: 9px; font-size: 15px; }
+  .widget-text b::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #e39a55; }
+  .widget-text span { display: none; }
+  .widget-grid { grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .widget-ph:nth-child(n + 4) { display: none; }
   /* sidebar windows: the sidebar becomes a scrollable strip under the toolbar */
   .win.sidebar-win { background: #fff; }
   .win.sidebar-win::before { display: none; }
