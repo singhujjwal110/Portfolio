@@ -25,6 +25,9 @@ const LINKS = [
   { label: "Behance", url: "https://www.behance.net/ujjwalsingh08", icon: "behance" },
 ];
 
+// Subject line filled in when someone presses "Send Email" on the Contact card.
+const CONTACT_SUBJECT = "Hello from your portfolio";
+
 // Desktop items. x / y = position in % of the screen (desktop only — phones use a grid).
 // name: short label under the desktop icon (the full title is shown inside the project window).
 // type "project" (default) opens a project window; type "folder" opens a photo grid.
@@ -34,6 +37,8 @@ const LINKS = [
 // images can also include "youtube:VIDEO_ID|poster.jpg": a video card at that spot that opens the video on YouTube
 // (poster is optional; YouTube's own thumbnail is used if it's left out).
 // A list inside images, e.g. ["a.mp4", "b.mp4", "c.mp4"], puts those items side by side in one row (collage).
+// For a folder, images can be named sets — [{ name: "Varanasi", images: [...] }, ...] — shown one after another,
+// each with its own item in the window's sidebar.
 const PROJECTS = [
   {
     id: "snapdeal-sale-branding", name: "Sale Branding", title: "Snapdeal: Sale Branding", x: 24, y: 12,
@@ -203,10 +208,10 @@ const PROJECTS = [
   {
     id: "gallery", title: "Gallery", type: "folder", x: 71, y: 40,
     description: "Photographs from the ghats of Varanasi and Pushkar, Rajasthan.",
-    // each inner list is shown as its own block: Varanasi first, then Pushkar
+    // named sets: each is its own block (Varanasi first, then Pushkar) and gets an item in the window's sidebar
     images: [
-      Array.from({ length: 11 }, (_, i) => `assets/work/gallery/varanasi/${String(i + 1).padStart(2, "0")}.jpg`),
-      Array.from({ length: 14 }, (_, i) => `assets/work/gallery/pushkar/${String(i + 1).padStart(2, "0")}.jpg`),
+      { name: "Varanasi", images: Array.from({ length: 11 }, (_, i) => `assets/work/gallery/varanasi/${String(i + 1).padStart(2, "0")}.jpg`) },
+      { name: "Pushkar", images: Array.from({ length: 14 }, (_, i) => `assets/work/gallery/pushkar/${String(i + 1).padStart(2, "0")}.jpg`) },
     ],
   },
   {
@@ -333,6 +338,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
 const desktop = $("#desktop");
 const DOCK_H = () => (isMobile() ? 88 : 96);
+const MENU_H = () => (isMobile() ? 0 : 24);          // the macOS menu bar along the top (desktop only)
 
 const ICONS = {
   shuffle: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>`,
@@ -344,6 +350,14 @@ const ICONS = {
   instagram: `<svg viewBox="0 0 60 60" aria-hidden="true"><defs><radialGradient id="ig" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset=".05" stop-color="#fdf497"/><stop offset=".45" stop-color="#fd5949"/><stop offset=".6" stop-color="#d6249f"/><stop offset=".9" stop-color="#285aeb"/></radialGradient></defs><rect width="60" height="60" rx="13" fill="url(#ig)"/><rect x="14" y="14" width="32" height="32" rx="9" fill="none" stroke="#fff" stroke-width="3.5"/><circle cx="30" cy="30" r="7.5" fill="none" stroke="#fff" stroke-width="3.5"/><circle cx="39.5" cy="20.5" r="2.2" fill="#fff"/></svg>`,
   behance: `<svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="13" fill="#1769ff"/><text x="30" y="39" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="24" fill="#fff">Bē</text></svg>`,
   arrow: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>`,
+  // traffic-light glyphs (shown when the mouse is over the three buttons, like macOS)
+  tlClose: `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 3.6l4.8 4.8M8.4 3.6l-4.8 4.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
+  tlMin: `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.8 6h6.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`,
+  tlMax: `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.3 3.3h4.4L3.3 7.7zM8.7 8.7H4.3l4.4-4.4z" fill="currentColor"/></svg>`,
+  sideFolder: `<svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1.5 3.2c0-.9.7-1.7 1.7-1.7h4.2l1.8 1.9h7.6c.9 0 1.7.7 1.7 1.7v7.7c0 .9-.7 1.7-1.7 1.7H3.2c-.9 0-1.7-.7-1.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M1.7 6h16.6" stroke="currentColor" stroke-width="1.4"/></svg>`,
+  // crescent moon (Focus / Do Not Disturb): an outline when off, filled when on (CSS fills it)
+  moon: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 10.1A6 6 0 0 1 5.9 2.4a6 6 0 1 0 7.7 7.7z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
+  sidePhotos: `<svg viewBox="0 0 20 16" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="13" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 12.5l4.6-4.6 3.4 3.4 2.4-2.4 5.4 4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="13.5" cy="5.4" r="1.5" fill="currentColor"/></svg>`,
 };
 
 /* ---------- Window manager ---------- */
@@ -355,52 +369,67 @@ function focusWin(el) {
   el.style.zIndex = ++zTop;
   document.querySelectorAll(".win.active").forEach((w) => w !== el && w.classList.remove("active"));
   el.classList.add("active");
+  updateMenubar();
 }
 
 function updateState() {
   const open = [...wins.values()].filter((w) => !w.el.classList.contains("minimized"));
   desktop.classList.toggle("has-window", open.length > 0);
   document.querySelectorAll(".dock-item[data-win]").forEach((d) => d.classList.toggle("running", wins.has(d.dataset.win)));
+  syncDockApps();
+  updateMenubar();
 }
 
-function openWin(id, { title, width = 980, height = 640, html, cls = "", x, y, onMount }) {
+const activeWin = () => [...wins.entries()].find(([, w]) => w.el.classList.contains("active"));
+const minimizeWin = (el) => { el.classList.add("minimized"); el.classList.remove("active"); updateState(); };
+
+// A macOS (Sequoia-style) window: frosted toolbar with traffic lights and a bold title, content scrolling
+// underneath it. Options: app = name shown in bold in the menu bar while this window is in front;
+// subtitle = small grey line under the title; tools = buttons on the right of the toolbar.
+function openWin(id, { title, app, subtitle = "", tools = "", width = 980, height = 640, html, cls = "", x, y, onMount }) {
   const existing = wins.get(id);
   if (existing) { existing.el.classList.remove("minimized"); focusWin(existing.el); updateState(); return existing.el; }
 
   const el = document.createElement("section");
   el.className = `win ${cls}`;
   el.setAttribute("role", "dialog");
-  el.setAttribute("aria-label", title || id);
+  el.setAttribute("aria-label", title || app || id);
   el.innerHTML = `
     <header class="win-bar">
       <div class="traffic">
-        <button class="tl close" aria-label="Close">×</button>
-        <button class="tl min" aria-label="Minimize">–</button>
-        <button class="tl max" aria-label="Zoom">+</button>
+        <button class="tl close" aria-label="Close">${ICONS.tlClose}</button>
+        <button class="tl min" aria-label="Minimize">${ICONS.tlMin}</button>
+        <button class="tl max" aria-label="Zoom">${ICONS.tlMax}</button>
       </div>
-      <span class="win-title">${esc(title)}</span>
+      <div class="win-heading"><span class="win-title">${esc(title)}</span>${subtitle ? `<span class="win-sub">${esc(subtitle)}</span>` : ""}</div>
+      ${tools ? `<div class="win-tools">${tools}</div>` : ""}
     </header>
     <div class="win-body">${html}</div>`;
 
+  const top = MENU_H(), free = innerHeight - top - DOCK_H();
   const w = Math.min(width, innerWidth - 40);
-  const h = Math.min(height, innerHeight - DOCK_H() - 40);
+  const h = Math.min(height, free - 40);
   const off = (cascade++ % 5) * 26;
   el.style.width = w + "px";
   el.style.height = h + "px";
   el.style.left = (x ?? Math.max(20, (innerWidth - w) / 2 - 52 + off)) + "px";
-  el.style.top = (y ?? Math.max(20, (innerHeight - DOCK_H() - h) / 2 - 26 + off)) + "px";
+  el.style.top = (y ?? Math.max(top + 14, top + (free - h) / 2 - 26 + off)) + "px";
 
   $("#windows").appendChild(el);
-  wins.set(id, { el });
+  wins.set(id, { el, app: app || title || id });
   focusWin(el);
   updateState();
 
   el.addEventListener("pointerdown", () => focusWin(el));
   $(".close", el).addEventListener("click", () => closeWin(id));
-  $(".min", el).addEventListener("click", () => { el.classList.add("minimized"); el.classList.remove("active"); updateState(); });
+  $(".min", el).addEventListener("click", () => minimizeWin(el));
   $(".max", el).addEventListener("click", () => el.classList.toggle("maximized"));
+  // like macOS, the toolbar's hairline only shows once the content has scrolled under it
+  el.addEventListener("scroll", (e) => el.classList.toggle("scrolled", e.target.scrollTop > 2), true);
   makeWindowDraggable(el);
   onMount?.(el);
+  // let other parts of the site react (e.g. notifications): "win:open" / "win:close" with the window id
+  document.dispatchEvent(new CustomEvent("win:open", { detail: { id, el } }));
   return el;
 }
 
@@ -409,16 +438,22 @@ function closeWin(id) {
   if (!w) return;
   wins.delete(id);
   w.el.classList.add("closing");
+  w.el.classList.remove("active");
   setTimeout(() => w.el.remove(), 200);
+  // like a Mac, the next window down becomes the active one
+  const next = [...wins.values()].map((v) => v.el).filter((el) => !el.classList.contains("minimized"))
+    .sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0];
+  if (next) focusWin(next);
   updateState();
+  document.dispatchEvent(new CustomEvent("win:close", { detail: { id } }));
 }
 
 function makeWindowDraggable(el) {
   const bar = $(".win-bar", el);
   let start = null;
-  bar.addEventListener("dblclick", (e) => { if (!e.target.closest(".tl")) el.classList.toggle("maximized"); });
+  bar.addEventListener("dblclick", (e) => { if (!e.target.closest(".tl, .win-tools")) el.classList.toggle("maximized"); });
   bar.addEventListener("pointerdown", (e) => {
-    if (e.target.closest(".tl") || isMobile() || el.classList.contains("maximized") || e.button !== 0) return;
+    if (e.target.closest(".tl, .win-tools") || isMobile() || el.classList.contains("maximized") || e.button !== 0) return;
     start = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop };
     el.classList.add("dragging");
     bar.setPointerCapture(e.pointerId);
@@ -426,7 +461,7 @@ function makeWindowDraggable(el) {
   bar.addEventListener("pointermove", (e) => {
     if (!start) return;
     const left = Math.max(-el.offsetWidth + 120, Math.min(innerWidth - 120, start.left + e.clientX - start.x));
-    const top = Math.max(0, Math.min(innerHeight - 60, start.top + e.clientY - start.y));
+    const top = Math.max(MENU_H(), Math.min(innerHeight - 60, start.top + e.clientY - start.y));   // not under the menu bar
     el.style.left = left + "px";
     el.style.top = top + "px";
   });
@@ -436,41 +471,69 @@ function makeWindowDraggable(el) {
 }
 
 /* ---------- Window contents ---------- */
+// "View on Behance" as a macOS push button
+const projectLink = (p) => (p.link ? `<a class="mac-btn" href="${esc(p.link)}" target="_blank" rel="noopener">View on Behance ${ICONS.arrow}</a>` : "");
+
 // Details (+ Behance link) for a folder window; same look as a project's details.
 function folderMeta(p) {
   const rows = Object.entries(p.details || (p.year ? { Year: p.year } : {}))
     .map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
-  const link = p.link ? `<div><dt>Project in detail</dt><dd><a class="go" href="${esc(p.link)}" target="_blank" rel="noopener" aria-label="Open full project">${ICONS.arrow}</a></dd></div>` : "";
+  const link = p.link ? `<div><dt>Project in detail</dt><dd>${projectLink(p)}</dd></div>` : "";
   return rows || link ? `<dl class="meta">${rows}${link}</dl>` : "";
+}
+
+// A folder's images: one list, a list of lists, or named sets ({ name, images }).
+function folderSets(p) {
+  if (!p.images.length) return [];
+  if (p.images[0]?.images) return p.images;
+  return Array.isArray(p.images[0]) ? p.images.map((images) => ({ images })) : [{ images: p.images }];
 }
 
 function openProject(p) {
   if (p.type === "folder") {
-    // images can be one list, or a list of sets — each set gets its own block, in order
-    const sets = Array.isArray(p.images[0]) ? p.images : [p.images];
-    const imgs = p.images.length
-      ? sets.map((set) => `<div class="masonry">${set.map((s) => media(s, p.title)).join("")}</div>`).join("")
+    const sets = folderSets(p);
+    const named = sets.length > 1 && sets.every((s) => s.name);
+    const blocks = sets.length
+      ? sets.map((s, i) => `<div class="masonry" data-set="${i}">${s.images.map((src) => media(src, s.name ? `${p.title} — ${s.name}` : p.title)).join("")}</div>`).join("")
       : `<div class="gallery-empty">No images yet — add them to <code>images</code> for “${esc(p.title)}” in script.js.</div>`;
-    return openWin(`p:${p.id}`, {
-      title: p.title,
-      html: `<div class="proj">
+    const content = `<div class="proj">
         <h2>${esc(p.title)}</h2>
         <p class="proj-desc">${esc(p.description)}</p>
         ${folderMeta(p)}
-        ${imgs}
-      </div>`,
-      onMount: lazyVideos,
+        ${blocks}
+      </div>`;
+    // Named sets get a Finder-style sidebar: All Photos, then one item per set, to show just that set.
+    const total = sets.reduce((n, s) => n + s.images.length, 0);
+    const side = (i, icon, label, count) => `<button class="side-item${i === "all" ? " active" : ""}" data-show="${i}">${icon}<span>${esc(label)}</span><small>${count}</small></button>`;
+    return openWin(`p:${p.id}`, {
+      title: p.title, app: p.name || p.title,
+      cls: named ? "finder sidebar-win" : "",
+      html: named
+        ? `<aside class="win-side"><p class="side-head">Places</p>
+            ${side("all", ICONS.sidePhotos, "All Photos", total)}
+            ${sets.map((s, i) => side(i, ICONS.sideFolder, s.name, s.images.length)).join("")}
+          </aside>
+          <div class="win-main">${content}</div>`
+        : content,
+      onMount(win) {
+        lazyVideos(win);
+        win.querySelectorAll(".side-item").forEach((b) => b.addEventListener("click", () => {
+          win.querySelectorAll(".side-item").forEach((o) => o.classList.toggle("active", o === b));
+          win.querySelectorAll(".masonry[data-set]").forEach((m) => { m.hidden = b.dataset.show !== "all" && m.dataset.set !== b.dataset.show; });
+          $(".win-main", win).scrollTop = 0;
+        }));
+      },
     });
   }
   const meta = Object.entries(p.details || {}).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
-  const link = p.link ? `<div><dt>Project in detail</dt><dd><a class="go" href="${esc(p.link)}" target="_blank" rel="noopener" aria-label="Open full project">${ICONS.arrow}</a></dd></div>` : "";
+  const link = p.link ? `<div><dt>Project in detail</dt><dd>${projectLink(p)}</dd></div>` : "";
   const gallery = p.images.length
     ? p.images.map((s) => (Array.isArray(s)
       ? `<div class="row">${s.map((x) => media(x, p.title)).join("")}</div>`
       : media(s, p.title))).join("")
     : `<div class="gallery-empty">No images yet — add them to <code>images</code> for “${esc(p.title)}” in script.js.</div>`;
   openWin(`p:${p.id}`, {
-    title: p.title,
+    title: p.title, app: p.name || p.title,
     html: `<article class="proj">
       <h2>${esc(p.title)}</h2>
       ${String(p.description).split(/\n+/).map((t) => `<p class="proj-desc">${esc(t)}</p>`).join("")}
@@ -519,46 +582,41 @@ function lazyVideos(win) {
       if (!v.src) v.src = v.dataset.src;
       v.play().catch(() => {});
     } else v.pause();
-  }), { root: win.querySelector(".win-body"), rootMargin: "300px 0px" });
+  }), { root: win.querySelector(".win-main") || win.querySelector(".win-body"), rootMargin: "300px 0px" });
   vids.forEach((v) => io.observe(v));
 }
 
+// About Me, laid out like macOS "About This Mac": photo, name, role, details, a button, then the bio.
 function openAbout() {
-  const mail = PROFILE.email ? `<div class="about-row"><b>MAIL</b><a href="mailto:${esc(PROFILE.email)}">${esc(PROFILE.email)}</a></div>` : "";
-  const phone = PROFILE.phone ? `<div class="about-row"><b>PHONE</b><a href="tel:${esc(PROFILE.phone.replace(/[^\d+]/g, ""))}">${esc(PROFILE.phone)}</a></div>` : "";
+  const rows = [
+    PROFILE.email && ["Email", `<a href="mailto:${esc(PROFILE.email)}">${esc(PROFILE.email)}</a>`],
+    PROFILE.phone && ["Phone", `<a href="tel:${esc(PROFILE.phone.replace(/[^\d+]/g, ""))}">${esc(PROFILE.phone)}</a>`],
+  ].filter(Boolean);
   openWin("about", {
-    title: "", width: 500, height: 600,
-    x: isMobile() ? 0 : Math.max(20, innerWidth / 2 - 560), y: isMobile() ? 0 : Math.max(20, innerHeight - DOCK_H() - 640),
+    title: "", app: "About Me", cls: "about-win", width: 500, height: 610,
+    x: isMobile() ? 0 : Math.max(20, innerWidth / 2 - 560), y: isMobile() ? 0 : Math.max(MENU_H() + 14, innerHeight - DOCK_H() - 650),
     html: `<div class="about">
-      <h2>About me</h2>
-      <div class="about-top">
-        <img class="about-photo" src="${esc(PROFILE.photo)}" alt="Photo of ${esc(PROFILE.name)}">
-        <div class="about-rows">
-          <div class="about-row"><b>NAME</b><span>${esc(PROFILE.name)}</span></div>
-          <div class="about-row"><b>POSITION</b><span>${esc(PROFILE.position)}</span></div>
-          ${mail}
-          ${phone}
-        </div>
-      </div>
+      <img class="about-photo" src="${esc(PROFILE.photo)}" alt="Photo of ${esc(PROFILE.name)}">
+      <h2>${esc(PROFILE.name)}</h2>
+      <p class="about-sub">${esc(PROFILE.position)}</p>
+      <dl class="about-specs">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      <button class="mac-btn" type="button" data-resume>Resume…</button>
       <div class="about-bio">${PROFILE.bioHtml.map((p) => `<p>${p}</p>`).join("")}</div>
     </div>`,
+    onMount(el) { $("[data-resume]", el).addEventListener("click", openResume); },
   });
 }
 
-// Resume, shown like a document in macOS Preview, with Download and Open PDF buttons.
+// Resume, shown like a document in macOS Preview: file name + page count in the toolbar, with
+// Open PDF and Download buttons on the right.
 function openResume() {
   const file = PROFILE.resume;
   const name = `${PROFILE.name} Resume.pdf`;
   openWin("resume", {
-    title: name, width: 820, height: 940, cls: "resume",
-    html: `<div class="resume-bar">
-        <span class="resume-name">${esc(name)}</span>
-        <div class="resume-actions">
-          <a class="resume-btn" href="${esc(file)}" target="_blank" rel="noopener">Open PDF</a>
-          <a class="resume-btn primary" href="${esc(file)}" download="${esc(name.replace(/\s+/g, "-"))}">${ICONS.download}Download</a>
-        </div>
-      </div>
-      <div class="resume-page">
+    title: name, app: "Resume", subtitle: "Page 1 of 1", width: 820, height: 940, cls: "resume",
+    tools: `<a class="mac-btn" href="${esc(file)}" target="_blank" rel="noopener">Open PDF</a>
+      <a class="mac-btn primary" href="${esc(file)}" download="${esc(name.replace(/\s+/g, "-"))}">${ICONS.download}Download</a>`,
+    html: `<div class="resume-page">
         <a href="${esc(file)}" target="_blank" rel="noopener" aria-label="Open the resume PDF">
           <img src="${esc(PROFILE.resumePreview)}" alt="Resume of ${esc(PROFILE.name)}, ${esc(PROFILE.position)}">
         </a>
@@ -566,20 +624,22 @@ function openResume() {
   });
 }
 
+// Notes, like Apple Notes: a frosted sidebar with the list of notes, and the open note on the right.
 function openNotes() {
   const startIdx = Math.max(0, NOTES.findIndex((n) => n.active));
   openWin("notes", {
-    title: "Notes", width: 760, height: 580, cls: "notes",
-    html: `<aside class="notes-list">${NOTES.map((n, i) => n.href
-        ? `<a class="note-item link" href="${esc(n.href)}" target="_blank" rel="noopener"${n.href === PROFILE.resume ? " data-resume" : ""}>${esc(n.title).toUpperCase()}</a>`
+    title: "Notes", app: "Notes", width: 780, height: 580, cls: "notes sidebar-win",
+    html: `<aside class="win-side notes-list"><p class="side-head">Notes</p>${NOTES.map((n, i) => n.href
+        ? `<a class="note-item" href="${esc(n.href)}" target="_blank" rel="noopener"${n.href === PROFILE.resume ? " data-resume" : ""}><strong>${esc(n.title)}</strong><small>PDF <span>Open to view &amp; download</span></small></a>`
         : `<button class="note-item" data-i="${i}"><strong>${esc(n.title)}</strong><small>${esc(n.date.split(" at ")[0])} <span>${esc(n.preview)}</span></small></button>`
       ).join("")}</aside>
-      <div class="note-view"></div>`,
+      <div class="win-main note-view"></div>`,
     onMount(el) {
       const show = (i) => {
         el.querySelectorAll(".note-item[data-i]").forEach((b) => b.classList.toggle("active", +b.dataset.i === i));
         $(".note-view", el).innerHTML = `<p class="note-date">${esc(NOTES[i].date)}</p>${NOTES[i].bodyHtml}`;
         $(".note-view", el).scrollTop = 0;
+        document.dispatchEvent(new CustomEvent("note:show", { detail: { title: NOTES[i].title } }));
       };
       el.querySelectorAll(".note-item[data-i]").forEach((b) => b.addEventListener("click", () => show(+b.dataset.i)));
       // the Resume note opens the resume in its own window (with Download) instead of a new tab
@@ -587,6 +647,45 @@ function openNotes() {
       show(NOTES[startIdx].href ? 0 : startIdx);
     },
   });
+}
+
+// Contact, as a macOS Contacts card: photo, name, role, then email (with Copy), phone and links.
+// Opened from Contact → Contact Card…, and by the "Let's talk" / "Say hi" / "Schedule a call" notification buttons.
+function openContact() {
+  const short = (url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+  const rows = [
+    PROFILE.email && ["email", `<a href="mailto:${esc(PROFILE.email)}">${esc(PROFILE.email)}</a>`],
+    PROFILE.phone && ["mobile", `<a href="tel:${esc(PROFILE.phone.replace(/[^\d+]/g, ""))}">${esc(PROFILE.phone)}</a>`],
+    ...LINKS.map((l) => [l.label.toLowerCase(), `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(short(l.url))}</a>`]),
+  ].filter(Boolean);
+  openWin("contact", {
+    title: "", app: "Contact", cls: "about-win contact-win", width: 440, height: 500,
+    html: `<div class="about contact">
+      <img class="about-photo" src="${esc(PROFILE.photo)}" alt="Photo of ${esc(PROFILE.name)}">
+      <h2>${esc(PROFILE.name)}</h2>
+      <p class="about-sub">${esc(PROFILE.position)}</p>
+      <div class="contact-actions">
+        ${PROFILE.email ? `<a class="mac-btn primary" href="mailto:${esc(PROFILE.email)}?subject=${encodeURIComponent(CONTACT_SUBJECT)}">Send Email</a>
+        <button class="mac-btn" type="button" data-copy-email>Copy Email</button>` : ""}
+      </div>
+      <dl class="contact-rows">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>
+    </div>`,
+    onMount(el) { el.querySelectorAll("[data-copy-email]").forEach((b) => b.addEventListener("click", copyEmail)); },
+  });
+}
+
+// Copies the email address (Contact card, Contact menu); a notification confirms it.
+function copyEmail() {
+  const done = () => document.dispatchEvent(new CustomEvent("email:copied"));
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(PROFILE.email).then(done, done);
+  else {
+    const t = Object.assign(document.createElement("textarea"), { value: PROFILE.email });
+    document.body.appendChild(t);
+    t.select();
+    try { document.execCommand("copy"); } catch { /* ignore */ }
+    t.remove();
+    done();
+  }
 }
 
 /* ---------- Desktop icons ---------- */
@@ -751,19 +850,810 @@ function renderDock() {
     item(`<span class="dock-avatar"><span class="face"><img src="${esc(PROFILE.avatar)}" alt=""><img class="back" src="${esc(PROFILE.avatar)}" alt=""></span></span>`, "About Me", { "data-win": "about" }) +
     item(ICONS.notes, "Notes", { "data-win": "notes" }) +
     `<span class="dock-sep" aria-hidden="true"></span>` +
-    LINKS.map((l) => item(ICONS[l.icon] || "", l.label, { href: l.url, target: "_blank", rel: "noopener" })).join("");
+    LINKS.map((l) => item(ICONS[l.icon] || "", l.label, { href: l.url, target: "_blank", rel: "noopener" })).join("") +
+    `<span class="dock-sep apps-sep" aria-hidden="true" hidden></span><span class="dock-apps" id="dock-apps"></span>`;
 
   dock.querySelectorAll(".dock-item[data-win]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.win;
     if (!wins.has(id)) { b.classList.remove("bounce"); void b.offsetWidth; b.classList.add("bounce"); }
     id === "about" ? openAbout() : openNotes();
   }));
+
+  // clicking an open project's dock icon brings its window back to the front (and un-minimises it)
+  $("#dock-apps").addEventListener("click", (e) => {
+    const w = wins.get(e.target.closest(".dock-item")?.dataset.app);
+    if (!w) return;
+    w.el.classList.remove("minimized");
+    focusWin(w.el);
+    updateState();
+  });
+  syncDockApps();
+}
+
+/* Like running apps on a Mac: while a project (or the resume) is open, its icon sits in the dock
+   after a divider, with a dot under it. It pops in when the window opens and shrinks away when it closes. */
+function dockAppFor(id) {
+  if (id === "resume") return { label: "Resume", icon: `<span class="dock-app doc"><img src="${esc(PROFILE.resumePreview)}" alt=""></span>` };
+  if (id === "contact") return { label: "Contact", icon: `<span class="dock-app"><img src="${esc(PROFILE.avatar)}" alt=""></span>` };
+  const p = PROJECTS.find((q) => `p:${q.id}` === id);
+  if (!p) return null;
+  const icon = p.type === "folder" ? `<span class="dock-app folder">${ICONS.folder}</span>`
+    : p.thumb ? `<span class="dock-app"><img src="${esc(p.thumb)}" alt=""></span>`
+    : `<span class="dock-app placeholder" style="--c:${esc(p.color || "#888")}">${esc(initials(p.title))}</span>`;
+  return { label: p.name || p.title, icon };
+}
+
+function dockAnimate(el, dir, done) {
+  el.classList.remove("entering", "leaving");
+  void el.offsetWidth;
+  el.classList.add(dir);
+  el.addEventListener("animationend", function end(e) {
+    if (e.target !== el) return;
+    el.removeEventListener("animationend", end);
+    el.classList.remove("entering");
+    done?.();
+  });
+}
+
+function syncDockApps() {
+  const box = $("#dock-apps"), sep = $(".apps-sep");
+  if (!box) return;
+  const shown = new Map([...box.querySelectorAll(".dock-item:not(.leaving)")].map((b) => [b.dataset.app, b]));
+  shown.forEach((b, id) => { if (!wins.has(id)) dockAnimate(b, "leaving", () => b.remove()); });
+  wins.forEach((_, id) => {
+    if (shown.has(id)) return;
+    const app = dockAppFor(id);
+    if (!app) return;
+    const b = document.createElement("button");
+    b.className = "dock-item running";
+    b.dataset.app = id;
+    b.setAttribute("aria-label", app.label);
+    b.innerHTML = `${app.icon}<span class="dock-tip">${esc(app.label)}</span>`;
+    box.appendChild(b);
+    dockAnimate(b, "entering");
+  });
+  // the divider comes and goes with the first / last open project
+  const live = box.querySelectorAll(".dock-item:not(.leaving)").length;
+  if (live && (sep.hidden || sep.classList.contains("leaving"))) { sep.hidden = false; dockAnimate(sep, "entering"); }
+  else if (!live && !sep.hidden && !sep.classList.contains("leaving")) {
+    dockAnimate(sep, "leaving", () => { if (!box.querySelector(".dock-item:not(.leaving)")) sep.hidden = true; sep.classList.remove("leaving"); });
+  }
+  // icon count, so the dock can shrink its icons if it would get wider than the screen
+  const dock = $("#dock");
+  dock.style.setProperty("--n", dock.querySelectorAll(".dock-item:not(.leaving)").length);
+  dock.style.setProperty("--seps", dock.querySelectorAll(".dock-sep:not([hidden]):not(.leaving)").length);
+}
+
+/* ---------- Menu bar + menus (macOS) ---------- */
+// Along the top on desktop: your photo, the name of the window in front in bold (like the app name on a Mac),
+// Projects / Contact / Window menus, and the date and time. Right-clicking the desktop opens the same kind of menu.
+let openMenu = null;                                   // { el, btn } of the menu that's showing
+const closeAllWins = () => [...wins.keys()].forEach((id) => closeWin(id));
+const winTitle = (w) => w.el.getAttribute("aria-label");
+const bringBack = (w) => { w.el.classList.remove("minimized"); focusWin(w.el); updateState(); };
+const menuThumb = (p) => (p.type === "folder" ? ICONS.folder : p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : "");
+
+const MENUS = [
+  { id: "me", cls: "logo", aria: PROFILE.name, label: () => `<img src="${esc(PROFILE.avatar)}" alt="">`, items: () => [
+    { label: `About ${PROFILE.name}`, run: openAbout },
+    { label: "Resume…", run: openResume },
+    { label: "Notes", run: openNotes },
+    "-",
+    { label: "Clean Up Desktop", run: cleanUp },
+    "-",
+    { label: "Close All Windows", run: closeAllWins, disabled: !wins.size },
+  ] },
+  { id: "app", cls: "app", label: () => `<span class="mb-app-name">${esc(PROFILE.name)}</span>`, items: () => {
+    const act = activeWin();
+    if (!act) return [{ label: `About ${PROFILE.name}`, run: openAbout }, { label: "Resume…", run: openResume }];
+    const [id, w] = act, p = PROJECTS.find((q) => `p:${q.id}` === id);
+    return [
+      ...(p?.link ? [{ label: "View on Behance", href: p.link, key: "↗" }, "-"] : []),
+      { label: `Minimise ${w.app}`, run: () => minimizeWin(w.el) },
+      { label: `Close ${w.app}`, key: "esc", run: () => closeWin(id) },
+    ];
+  } },
+  { id: "projects", label: () => "Projects", items: () => PROJECTS.map((p) => ({ label: p.name || p.title, icon: menuThumb(p), run: () => openProject(p) })) },
+  { id: "contact", label: () => "Contact", items: () => {
+    const first = PROFILE.name.split(" ")[0];
+    return [
+      { label: "Contact Card…", run: openContact },
+      "-",
+      PROFILE.email && { label: `Email ${first}`, href: `mailto:${PROFILE.email}` },
+      PROFILE.email && { label: "Copy Email Address", run: copyEmail },
+      PROFILE.phone && { label: `Call ${first}`, href: `tel:${PROFILE.phone.replace(/[^\d+]/g, "")}` },
+      "-",
+      ...LINKS.map((l) => ({ label: l.label, href: l.url, key: "↗" })),
+    ].filter(Boolean);
+  } },
+  { id: "window", label: () => "Window", items: () => {
+    const act = activeWin(), list = [...wins.values()];
+    return [
+      { label: "Minimise", run: () => minimizeWin(act[1].el), disabled: !act },
+      { label: "Zoom", run: () => act[1].el.classList.toggle("maximized"), disabled: !act },
+      "-",
+      ...(list.length
+        ? list.map((w) => ({ label: winTitle(w), check: w === act?.[1], run: () => bringBack(w) }))
+        : [{ label: "No Windows Open", disabled: true }]),
+      "-",
+      { label: "Close All", run: closeAllWins, disabled: !list.length },
+    ];
+  } },
+];
+
+function renderMenubar() {
+  const bar = document.createElement("header");
+  bar.className = "menubar";
+  bar.setAttribute("role", "menubar");
+  bar.setAttribute("aria-label", "Menu bar");
+  bar.innerHTML = `<div class="mb-left">${MENUS.map((m) => `<button class="mb-item ${m.cls || ""}" type="button" role="menuitem" data-menu="${m.id}" aria-haspopup="menu" aria-expanded="false"${m.aria ? ` aria-label="${esc(m.aria)}"` : ""}>${m.label()}</button>`).join("")}</div>
+    <div class="mb-right">
+      <button class="mb-item mb-dnd" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Focus: Do Not Disturb">${ICONS.moon}</button>
+      <button class="mb-item mb-clock" type="button" aria-haspopup="dialog" aria-expanded="false"></button>
+    </div>`;
+  document.body.prepend(bar);
+
+  const buttons = [...bar.querySelectorAll(".mb-left .mb-item")];
+  const openFrom = (btn, focusFirst) => {
+    const r = btn.getBoundingClientRect();
+    showMenu(MENUS.find((m) => m.id === btn.dataset.menu).items(), r.left, r.bottom, { btn, focusFirst });
+  };
+  buttons.forEach((btn, i) => {
+    btn.addEventListener("click", () => (openMenu?.btn === btn ? closeMenu() : openFrom(btn)));
+    // like a Mac: once one menu is open, moving along the bar opens the others
+    btn.addEventListener("pointerenter", () => { if (openMenu?.btn?.dataset.menu && openMenu.btn !== btn) openFrom(btn); });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); openFrom(btn, true); }
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        buttons[(i + (e.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length].focus();
+      }
+    });
+  });
+
+  // date and time, e.g. "Mon 7 Dec  9:41 PM" (clicking it opens Notification Center)
+  const clock = $(".mb-clock", bar);
+  const tick = () => {
+    const d = new Date(), f = (o) => d.toLocaleString(undefined, o);
+    clock.textContent = `${f({ weekday: "short" })} ${d.getDate()} ${f({ month: "short" })} ${f({ hour: "numeric", minute: "2-digit" })}`;
+    clock.setAttribute("aria-label", `${clock.textContent}. Open Notification Center`);
+  };
+  tick();
+  setInterval(tick, 10000);
+
+  // right-click on the desktop or an icon (not inside windows, so images can still be saved)
+  desktop.addEventListener("contextmenu", (e) => {
+    if (isMobile() || e.target.closest(".win, .widget")) return;
+    e.preventDefault();
+    const icon = e.target.closest(".icon");
+    const p = icon && PROJECTS[+icon.dataset.i];
+    if (icon) {
+      document.querySelectorAll(".icon.selected").forEach((o) => o.classList.remove("selected"));
+      icon.classList.add("selected");
+    }
+    showMenu(p
+      ? [{ label: "Open", run: () => openProject(p) }, ...(p.link ? [{ label: "View on Behance", href: p.link, key: "↗" }] : [])]
+      : [{ label: `About ${PROFILE.name}`, run: openAbout }, { label: "Resume…", run: openResume }, { label: "Notes", run: openNotes }, "-", { label: "Clean Up", run: cleanUp }],
+      e.clientX, e.clientY);
+  });
+
+  // a click anywhere else, resizing, or leaving the page closes the menu
+  document.addEventListener("pointerdown", (e) => { if (openMenu && !openMenu.el.contains(e.target) && !e.target.closest(".mb-item")) closeMenu(); }, true);
+  addEventListener("resize", () => closeMenu());
+  addEventListener("blur", () => closeMenu());
+  updateMenubar();
+}
+
+// Bold name in the menu bar = the window in front (or your name on the bare desktop).
+function updateMenubar() {
+  const name = $(".mb-app-name");
+  if (name) name.textContent = activeWin()?.[1].app || PROFILE.name;
+}
+
+function showMenu(items, x, y, { btn = null, focusFirst = false } = {}) {
+  closeMenu();
+  const el = document.createElement("div");
+  el.className = "menu";
+  el.setAttribute("role", "menu");
+  el.innerHTML = items.map((it) => {
+    if (it === "-") return `<div class="menu-sep" role="separator"></div>`;
+    const lead = it.icon !== undefined ? `<span class="menu-ic">${it.icon}</span>`
+      : it.check !== undefined ? `<span class="menu-check">${it.check ? "✓" : ""}</span>` : "";
+    const inner = `${lead}<span class="menu-label">${esc(it.label)}</span>${it.key ? `<span class="menu-key">${esc(it.key)}</span>` : ""}`;
+    const dis = it.disabled ? ` aria-disabled="true"` : "";
+    return it.href
+      ? `<a class="menu-item" role="menuitem" tabindex="-1" href="${esc(it.href)}"${/^https?:/.test(it.href) ? ' target="_blank" rel="noopener"' : ""}${dis}>${inner}</a>`
+      : `<button class="menu-item" role="menuitem" tabindex="-1" type="button"${dis}>${inner}</button>`;
+  }).join("");
+  // menus without checkmarks or icons don't need the left gutter
+  if (!items.some((it) => it.check !== undefined || it.icon !== undefined)) el.classList.add("plain");
+  document.body.appendChild(el);
+
+  const real = items.filter((it) => it !== "-");
+  const els = [...el.querySelectorAll(".menu-item")];
+  els.forEach((node, i) => node.addEventListener("click", (e) => {
+    if (real[i].disabled) { e.preventDefault(); return; }
+    closeMenu();
+    real[i].run?.();
+  }));
+  // keyboard: up / down between items, left / right to the next menu in the bar, Esc to close
+  el.addEventListener("keydown", (e) => {
+    const live = els.filter((n) => !n.hasAttribute("aria-disabled"));
+    const at = live.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      live[(at + (e.key === "ArrowDown" ? 1 : -1) + live.length) % live.length]?.focus();
+    } else if (btn && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      const all = [...document.querySelectorAll(".mb-left .mb-item")];
+      const next = all[(all.indexOf(btn) + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length];
+      e.preventDefault();
+      next.click();
+      openMenu?.el.querySelector(".menu-item:not([aria-disabled])")?.focus();
+    }
+  });
+  els.forEach((n) => n.addEventListener("pointerenter", () => { if (!n.hasAttribute("aria-disabled")) n.focus({ preventScroll: true }); }));
+  el.addEventListener("pointerleave", () => { if (el.contains(document.activeElement)) document.activeElement.blur(); });
+
+  // keep it on screen
+  const r = el.getBoundingClientRect();
+  el.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + "px";
+  el.style.top = Math.max(MENU_H(), Math.min(y, innerHeight - r.height - 6)) + "px";
+  if (btn) { btn.setAttribute("aria-expanded", "true"); btn.classList.add("open"); }
+  openMenu = { el, btn };
+  if (focusFirst) el.querySelector(".menu-item:not([aria-disabled])")?.focus();
+}
+
+// Closes whatever is open from the menu bar: a menu, the Focus panel or Notification Center.
+// Panels with data-leave slide out before they're removed.
+function closeMenu() {
+  if (!openMenu) return;
+  const { el, btn, onClose } = openMenu;
+  openMenu = null;
+  onClose?.();
+  if (el.dataset.leave && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.classList.add("leaving");
+    setTimeout(() => el.remove(), 260);
+  } else el.remove();
+  if (btn) { btn.setAttribute("aria-expanded", "false"); btn.classList.remove("open"); }
+}
+
+// "Clean Up": slide the desktop icons and the widget back to their starting places.
+function cleanUp() {
+  const icons = [...document.querySelectorAll("#icons .icon")], widget = $(".widget");
+  [...icons, widget].filter(Boolean).forEach((el) => el.classList.add("tidying"));
+  icons.forEach((el) => { const p = PROJECTS[+el.dataset.i]; el.style.left = p.x + "%"; el.style.top = p.y + "%"; });
+  if (widget) { widget.style.left = WIDGET.x + "%"; widget.style.top = WIDGET.y + "%"; }
+  setTimeout(() => document.querySelectorAll(".tidying").forEach((el) => el.classList.remove("tidying")), 650);
+}
+
+/* ---------- Notifications (macOS-style) ---------- */
+// One central notify() for the whole site. All the words live in notifications.config.js.
+//   notify({ id, title, body,
+//            app, icon,                                  (optional: default is your name + photo)
+//            variant: "reminders" | "messages",          (optional: orange clock / green bubble with "typing…")
+//            actions: [{ label, run, remind }],          (optional buttons; remind: true = "Remind me later")
+//            instant: true,                              (a reply to something the visitor just did: no queue)
+//            valid: () => true });                       (checked again just before showing, e.g. window still open)
+// Rules: each id once per session; at least NOTIFY.gap seconds between notifications (the rest wait in a
+// queue); up to NOTIFY.maxStack on screen; each hides after NOTIFY.duration seconds (paused while hovered);
+// swipe right to dismiss; sound off by default. With Do Not Disturb on nothing pops up, but everything still
+// goes to Notification Center (click the clock).
+const NOTIFY = {
+  gap: 20, duration: 6, maxStack: 3, remindLater: 120, firstDelay: 3, idle: 45, typing: 2.2, lateNight: { from: 23, to: 4 },
+  ...(typeof NOTIFY_SETTINGS !== "undefined" ? NOTIFY_SETTINGS : {}),
+};
+const COPY = typeof NOTIFICATIONS !== "undefined" ? NOTIFICATIONS : {};
+
+// Dev only (localhost, or ?dev in the address): notifyDev helpers + reset shortcuts. ?dev=fast shortens the waits.
+const urlParams = new URLSearchParams(location.search);
+const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || urlParams.has("dev");
+if (urlParams.get("dev") === "fast") Object.assign(NOTIFY, { gap: 3, idle: 10, remindLater: 15 });
+
+// localStorage / sessionStorage that never throws (e.g. in private browsing)
+const store = {
+  get(area, key, fallback) { try { const v = window[area].getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
+  set(area, key, value) { try { window[area].setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ } },
+};
+
+const notifs = {
+  queue: [],                                                     // waiting for their turn
+  visible: [],                                                   // on screen: { n, el, hide }
+  lastShown: 0,                                                  // when the last one appeared (ms)
+  timer: 0,
+  seen: new Set(store.get("sessionStorage", "notify-seen", [])),  // ids shown this session
+  history: store.get("sessionStorage", "notify-history", []),     // what Notification Center lists, oldest first
+  dnd: store.get("localStorage", "notify-dnd", false),           // Do Not Disturb (kept after a reload)
+  sound: store.get("localStorage", "notify-sound", false),       // soft pop, off by default
+};
+
+// What the visitor has done, for the triggers.
+const track = {
+  visits: store.get("localStorage", "visit-count", 0),                  // visits on this browser
+  viewed: new Set(store.get("sessionStorage", "notify-viewed", [])),     // projects opened this session
+  contacted: store.get("sessionStorage", "notify-contacted", false),     // emailed, called, copied the email or opened Contact
+};
+if (!store.get("sessionStorage", "visit-counted", false)) {             // one visit per browser session
+  track.visits += 1;
+  store.set("localStorage", "visit-count", track.visits);
+  store.set("sessionStorage", "visit-counted", true);
+}
+function markContacted() {
+  track.contacted = true;
+  store.set("sessionStorage", "notify-contacted", true);
+}
+
+const NOTIF_VARIANTS = {
+  reminders: { app: "Reminders", icon: `<svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="8.5" fill="#ff9500"/><circle cx="18" cy="18" r="10" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M18 12.4V18l3.7 2.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+  messages: { app: "Messages", icon: `<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="msg-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#65f37e"/><stop offset="1" stop-color="#0dbd2d"/></linearGradient></defs><rect width="36" height="36" rx="8.5" fill="url(#msg-grad)"/><path d="M18 9c-6 0-10.5 3.8-10.5 8.6 0 2.7 1.4 5 3.6 6.6-.2 1.6-1 3-2.2 4 2.4 0 4.4-.9 5.8-2.1 1 .2 2.1.3 3.3.3 6 0 10.5-3.8 10.5-8.6S24 9 18 9z" fill="#fff"/></svg>` },
+};
+
+// fills in the app name, icon and body defaults
+function notifShape(n) {
+  const v = NOTIF_VARIANTS[n.variant] || {};
+  return {
+    ...n,
+    app: n.app || v.app || PROFILE.name,
+    icon: n.icon || v.icon || `<img src="${esc(PROFILE.avatar)}" alt="">`,
+    body: n.body ?? n.text ?? "",
+    actions: (n.actions || []).filter((a) => a.label),
+  };
+}
+
+function notify(input) {
+  if (!input?.id || !input.title) return false;
+  const n = notifShape(input);
+  const waiting = notifs.queue.some((q) => q.id === n.id) || notifs.visible.some((v) => v.n.id === n.id);
+  if (notifs.seen.has(n.id) || waiting) return false;             // once per session
+  if (n.instant) {                                                // a direct reply: now, not after the queue
+    if (n.valid && !n.valid()) return false;
+    notifs.dnd ? recordNotification(n) : showNotification(n);
+    return true;
+  }
+  notifs.queue.push(n);
+  pumpNotifications();
+  return true;
+}
+
+function pumpNotifications() {
+  clearTimeout(notifs.timer);
+  notifs.queue = notifs.queue.filter((n) => !n.valid || n.valid());   // drop ones that no longer make sense
+  if (notifs.dnd) { notifs.queue.splice(0).forEach(recordNotification); return; }   // quietly to Notification Center
+  if (!notifs.queue.length) return;
+  const wait = notifs.lastShown + NOTIFY.gap * 1000 - Date.now();
+  if (wait > 0) { notifs.timer = setTimeout(pumpNotifications, wait); return; }
+  showNotification(notifs.queue.shift());
+  pumpNotifications();                                            // schedules the next one
+}
+
+function recordNotification(n) {
+  notifs.seen.add(n.id);
+  notifs.history.push({ id: n.id, app: n.app, icon: n.icon, title: n.title, body: n.body, time: Date.now() });
+  store.set("sessionStorage", "notify-seen", [...notifs.seen]);
+  store.set("sessionStorage", "notify-history", notifs.history);
+  renderNotificationCenter();
+}
+
+// "Remind me later": the same notification comes back once, without that button
+function remindLater(n) {
+  setTimeout(() => notify({ ...n, id: `${n.id}:again`, actions: n.actions.filter((a) => !a.remind) }), NOTIFY.remindLater * 1000);
+}
+
+const timeAgo = (t) => {
+  const min = Math.floor((Date.now() - t) / 60000);
+  if (min < 1) return "now";
+  if (min < 60) return `${min} min ago`;
+  const hr = Math.floor(min / 60);
+  return hr < 24 ? `${hr} hr ago` : new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+};
+// icon | app name · time / bold title / body
+const notifCard = (n, time, bodyHtml) => `
+  <span class="notif-icon">${n.icon || `<img src="${esc(PROFILE.avatar)}" alt="">`}</span>
+  <div class="notif-text">
+    <div class="notif-head"><span class="notif-app">${esc(n.app || PROFILE.name)}</span><time>${esc(time)}</time></div>
+    <b class="notif-title">${esc(n.title)}</b>
+    ${bodyHtml ?? (n.body ? `<p class="notif-body">${esc(n.body)}</p>` : "")}
+  </div>`;
+const typingBubble = (label) => `<p class="notif-body notif-typing"><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>${esc(label)}</p>`;
+
+function showNotification(n) {
+  recordNotification(n);
+  notifs.lastShown = Date.now();
+  if (notifs.sound) pop();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const el = document.createElement("div");
+  el.className = `notif${n.variant ? ` notif-${n.variant}` : ""}`;
+  el.innerHTML = `
+    <button class="notif-close" type="button" aria-label="Close notification">${ICONS.tlClose}</button>
+    <div class="notif-main"${n.onClick ? ' role="button" tabindex="0"' : ""}>${notifCard(n, "now", n.typing ? typingBubble(n.typing) : null)}</div>
+    ${n.actions.length ? `<div class="notif-actions">${n.actions.map((a, i) => `<button class="notif-btn" type="button" data-i="${i}">${esc(a.label)}</button>`).join("")}</div>` : ""}`;
+  $("#notif-stack").prepend(el);                                  // newest on top
+
+  // hide after NOTIFY.duration seconds; the countdown waits while it's hovered, focused, or still "typing…"
+  let left = NOTIFY.duration * 1000, started = 0, timer = 0, typingTimer = 0;
+  let hovered = false, focused = false, ready = !n.typing, gone = false;
+  const hold = () => {
+    if (!ready || gone) return;
+    if (hovered || focused) { if (timer) { clearTimeout(timer); timer = 0; left -= Date.now() - started; } }
+    else if (!timer) { started = Date.now(); timer = setTimeout(hide, Math.max(left, 1500)); }
+  };
+  function hide() {
+    if (gone) return;
+    gone = true;
+    clearTimeout(timer);
+    clearTimeout(typingTimer);
+    notifs.visible = notifs.visible.filter((v) => v.el !== el);
+    el.classList.add("leaving");
+    setTimeout(() => el.remove(), calm ? 0 : 340);
+  }
+  notifs.visible.push({ n, el, hide });
+  while (notifs.visible.length > NOTIFY.maxStack) notifs.visible[0].hide();   // too many: the oldest goes
+  hold();
+  if (n.typing) {                                                 // Messages: "typing…", then the line
+    typingTimer = setTimeout(() => {
+      $(".notif-typing", el).outerHTML = `<p class="notif-body">${esc(n.body)}</p>`;
+      ready = true;
+      hold();
+    }, NOTIFY.typing * 1000);
+  }
+  el.addEventListener("pointerenter", () => { hovered = true; hold(); });
+  el.addEventListener("pointerleave", () => { hovered = false; hold(); });
+  el.addEventListener("focusin", () => { focused = true; hold(); });
+  el.addEventListener("focusout", (e) => { if (!el.contains(e.relatedTarget)) { focused = false; hold(); } });
+
+  $(".notif-close", el).addEventListener("click", hide);
+  el.querySelectorAll(".notif-btn").forEach((b) => b.addEventListener("click", () => {
+    const a = n.actions[+b.dataset.i];
+    trackEvent("Notification button", { notification: n.id.split(":")[0], button: a.label });
+    hide();
+    if (a.remind) remindLater(n);
+    a.run?.();
+  }));
+  if (n.onClick) {
+    const main = $(".notif-main", el);
+    main.addEventListener("click", () => { hide(); n.onClick(); });
+    main.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); hide(); n.onClick(); } });
+  }
+
+  // drag / swipe it to the right to dismiss (phones: up works too); a short drag springs back
+  let drag = null, dragged = false;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest(".notif-close")) return;
+    // stops the browser's own drag (of the icon / text), which would cancel this one
+    if (e.pointerType === "mouse" && !e.target.closest("button")) e.preventDefault();
+    drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: false };
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    drag.dx = e.clientX - drag.x;
+    drag.dy = e.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.hypot(drag.dx, drag.dy) < 6) return;
+      drag.moved = true;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add("dragging");
+    }
+    const up = isMobile() && drag.dy < 0 && -drag.dy > Math.abs(drag.dx);
+    const dist = up ? -drag.dy : Math.max(0, drag.dx);
+    el.style.transform = up ? `translateY(${drag.dy}px)` : `translateX(${dist}px)`;
+    el.style.opacity = String(1 - Math.min(0.6, dist / 300));
+  });
+  const release = () => {
+    if (!drag) return;
+    const { moved, dx, dy } = drag;
+    drag = null;
+    if (!moved) return;
+    el.classList.remove("dragging");
+    dragged = true;                                               // the click that ends a drag isn't a click
+    setTimeout(() => { dragged = false; }, 0);
+    if (dx > 90 || (isMobile() && dy < -40 && -dy > Math.abs(dx))) hide();
+    else { el.style.transform = ""; el.style.opacity = ""; }
+  };
+  el.addEventListener("pointerup", release);
+  el.addEventListener("pointercancel", release);
+  el.addEventListener("click", (e) => { if (dragged) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
+
+// A soft "pop" made in the browser (no sound file). Only plays when sounds are switched on.
+let audioCtx = null;
+function pop() {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(640, t);
+    osc.frequency.exponentialRampToValueAtTime(300, t + 0.09);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.12, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.16);
+  } catch { /* no Web Audio: stay silent */ }
+}
+
+// Focus panel (Control Center style), from the moon in the menu bar: Do Not Disturb + notification sounds.
+function setDnd(on) {
+  notifs.dnd = on;
+  store.set("localStorage", "notify-dnd", on);
+  const moon = $(".mb-dnd");
+  moon?.classList.toggle("on", on);
+  moon?.setAttribute("aria-label", `Focus: Do Not Disturb ${on ? "on" : "off"}`);
+  if (on) [...notifs.visible].forEach((v) => v.hide());           // anything showing goes away
+  pumpNotifications();
+}
+
+function openFocusPanel(btn) {
+  if (openMenu?.btn === btn) return closeMenu();
+  closeMenu();
+  const el = document.createElement("div");
+  el.className = "cc";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Focus");
+  const render = () => {
+    el.innerHTML = `
+      <div class="cc-tile${notifs.dnd ? " on" : ""}">
+        <span class="cc-icon">${ICONS.moon}</span>
+        <span class="cc-label"><b>Do Not Disturb</b><small>${notifs.dnd ? "On — notifications go quietly to Notification Center" : "Off"}</small></span>
+        <button class="switch" type="button" role="switch" aria-checked="${notifs.dnd}" aria-label="Do Not Disturb" data-set="dnd"></button>
+      </div>
+      <div class="cc-row">
+        <span>Notification sounds</span>
+        <button class="switch" type="button" role="switch" aria-checked="${notifs.sound}" aria-label="Notification sounds" data-set="sound"></button>
+      </div>`;
+    el.querySelectorAll(".switch").forEach((s) => s.addEventListener("click", () => {
+      if (s.dataset.set === "dnd") setDnd(!notifs.dnd);
+      else {
+        notifs.sound = !notifs.sound;
+        store.set("localStorage", "notify-sound", notifs.sound);
+        if (notifs.sound) pop();                                  // a preview (and lets the browser play sound)
+      }
+      render();
+      $(`[data-set="${s.dataset.set}"]`, el).focus();
+    }));
+  };
+  render();
+  document.body.appendChild(el);
+  const r = btn.getBoundingClientRect(), w = el.getBoundingClientRect().width;
+  el.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px";
+  el.style.top = r.bottom + 5 + "px";
+  btn.setAttribute("aria-expanded", "true");
+  btn.classList.add("open");
+  openMenu = { el, btn };
+}
+
+// Notification Center (from the clock): everything shown this session, newest first.
+function openNotificationCenter(btn) {
+  if (openMenu?.btn === btn) return closeMenu();
+  closeMenu();
+  const el = document.createElement("aside");
+  el.className = "nc";
+  el.dataset.leave = "1";
+  el.tabIndex = -1;
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Notification Center");
+  document.body.appendChild(el);
+  renderNotificationCenter();
+  const ticker = setInterval(renderNotificationCenter, 30000);   // keeps "2 min ago" up to date
+  btn.setAttribute("aria-expanded", "true");
+  btn.classList.add("open");
+  openMenu = { el, btn, onClose: () => clearInterval(ticker) };
+  el.focus({ preventScroll: true });
+}
+
+function renderNotificationCenter() {
+  const el = document.querySelector(".nc:not(.leaving)");
+  if (!el) return;
+  const items = [...notifs.history].reverse();
+  el.innerHTML = `
+    <header class="nc-head">
+      <h2>Notifications</h2>
+      ${items.length ? `<button class="nc-clear" type="button">Clear all</button>` : ""}
+    </header>
+    ${items.length
+      ? `<ul class="nc-list">${items.map((n) => `<li class="notif">${notifCard(n, timeAgo(n.time))}</li>`).join("")}</ul>`
+      : `<p class="nc-empty">No notifications yet</p>`}`;
+  $(".nc-clear", el)?.addEventListener("click", () => {
+    notifs.history = [];
+    store.set("sessionStorage", "notify-history", []);
+    renderNotificationCenter();
+    el.focus({ preventScroll: true });
+  });
+}
+
+/* Triggers: what the visitor does → which notification. The text comes from notifications.config.js. */
+// copy for one notification, with {project} filled in
+function copyFor(key, vars = {}) {
+  const c = COPY[key] || {};
+  const fill = (s) => String(s ?? "").replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+  return { app: c.app, title: fill(c.title), body: fill(c.body), typing: c.typing ? fill(c.typing) : "",
+    yes: fill(c.yes), no: fill(c.no), button: fill(c.button), later: fill(c.later) };
+}
+const projectName = (p) => p.name || p.title;
+const realProjects = () => PROJECTS.filter((p) => p.type !== "folder");   // the Gallery folder isn't a project
+const stillOpen = (id) => () => wins.has(id);
+
+const NOTICE = {
+  welcome: () => ({ id: "welcome", ...copyFor("welcome") }),
+  welcomeBack: () => ({ id: "welcome-back", ...copyFor("welcomeBack") }),
+  lateNight: () => ({ id: "late-night", ...copyFor("lateNight") }),
+  rate: (p) => {
+    const c = copyFor("rate", { project: projectName(p) });
+    return { id: "rate", ...c, valid: stillOpen(`p:${p.id}`), actions: [
+      { label: c.yes, run: () => notify(NOTICE.liked()) },
+      { label: c.no, run: () => notify(NOTICE.disliked(p)) },
+    ] };
+  },
+  liked: () => ({ id: "liked", instant: true, ...copyFor("liked") }),
+  disliked: (p) => {                                              // suggests one they haven't opened yet
+    const others = realProjects().filter((q) => q !== p);
+    const q = others.find((o) => !track.viewed.has(o.id)) || others[0];
+    const c = copyFor("disliked", { project: projectName(q) });
+    return { id: "disliked", instant: true, ...c, actions: [{ label: c.button, run: () => openProject(q) }] };
+  },
+  end: (p) => {
+    const list = realProjects(), next = list[(list.indexOf(p) + 1) % list.length];
+    const c = copyFor("end", { project: projectName(next) });
+    return { id: "end", ...c, valid: stillOpen(`p:${p.id}`), actions: [{ label: c.button, run: () => openProject(next) }] };
+  },
+  speedrun: () => ({ id: "speedrun", instant: true, ...copyFor("speedrun") }),
+  crush: () => { const c = copyFor("crush"); return { id: "crush", ...c, actions: [{ label: c.button, run: openContact }] }; },
+  fitCheck: () => {
+    const c = copyFor("fitCheck");
+    return { id: "fit-check", ...c, valid: () => wins.has("resume") || wins.has("notes"),
+      actions: [{ label: c.yes, run: openContact }, { label: c.no }] };
+  },
+  reminder: () => {
+    const c = copyFor("reminder");
+    return { id: "reminder", variant: "reminders", ...c, valid: () => !track.contacted,
+      actions: [{ label: c.yes, run: openContact }, { label: c.later, remind: true }] };
+  },
+  resumeSaved: () => ({ id: "resume-saved", instant: true, ...copyFor("resumeSaved") }),
+  emailCopied: () => ({ id: "email-copied", instant: true, ...copyFor("emailCopied") }),
+  idle: () => ({ id: "idle", ...copyFor("idle") }),
+  exit: () => { const c = copyFor("exit"); return { id: "exit", instant: true, ...c, actions: [{ label: c.button, run: openContact }] }; },
+  contact: () => ({ id: "contact-typing", instant: true, variant: "messages", ...copyFor("contact") }),
+};
+
+// Project windows: halfway → "do you like this one?", the end → "you made it", too fast → "speedrunning?"
+function watchProjectScroll(p, el) {
+  const body = $(".win-body", el);
+  let firstAt = 0, half = false, end = false, sped = false;
+  body.addEventListener("scroll", () => {
+    const max = body.scrollHeight - body.clientHeight;
+    if (max < 300) return;
+    const ratio = body.scrollTop / max, now = Date.now();
+    firstAt ||= now;
+    if (!sped && ratio > 0.85 && now - firstAt < 3000 && max > body.clientHeight * 3) { sped = true; notify(NOTICE.speedrun()); }
+    // waits a moment, so a speedrun doesn't also get asked to rate
+    if (!half && ratio >= 0.5) { half = true; setTimeout(() => { if (!sped) notify(NOTICE.rate(p)); }, 2500); }
+    if (!end && ratio >= 0.98) { end = true; if (!sped) notify(NOTICE.end(p)); }
+  }, { passive: true });
+}
+
+function notificationTriggers() {
+  // first visit or returning visitor, a few seconds after load; late night after that (it waits its turn)
+  setTimeout(() => {
+    notify(track.visits > 1 ? NOTICE.welcomeBack() : NOTICE.welcome());
+    const h = new Date().getHours(), { from, to } = NOTIFY.lateNight;
+    if (from > to ? h >= from || h < to : h >= from && h < to) notify(NOTICE.lateNight());
+  }, NOTIFY.firstDelay * 1000);
+
+  // windows opening: projects (count + scroll), Resume, Contact
+  let experienceSeen = false;
+  document.addEventListener("win:open", ({ detail: { id, el } }) => {
+    const p = PROJECTS.find((q) => `p:${q.id}` === id);
+    if (p && p.type !== "folder") {
+      track.viewed.add(p.id);
+      store.set("sessionStorage", "notify-viewed", [...track.viewed]);
+      if (track.viewed.size >= 3) notify(NOTICE.crush());
+      watchProjectScroll(p, el);
+    }
+    if (id === "resume") notify(NOTICE.fitCheck());
+    if (id === "contact") { markContacted(); notify(NOTICE.contact()); }
+  });
+  // the Experience note in Notes counts like the Resume
+  document.addEventListener("note:show", ({ detail }) => {
+    if (detail.title !== "Experience") return;
+    experienceSeen = true;
+    notify(NOTICE.fitCheck());
+  });
+  // Resume / Experience closed without getting in touch → a reminder
+  document.addEventListener("win:close", ({ detail: { id } }) => {
+    const leftCv = id === "resume" || (id === "notes" && experienceSeen);
+    if (id === "notes") experienceSeen = false;
+    if (leftCv && !track.contacted) notify(NOTICE.reminder());
+  });
+
+  // getting in touch: email / phone links; and the resume Download button
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    if (!a) return;
+    if (/^(mailto|tel):/.test(a.getAttribute("href"))) markContacted();
+    if (a.hasAttribute("download")) notify(NOTICE.resumeSaved());
+  }, true);
+  // email copied: with the Copy buttons, or by selecting it and copying
+  const copied = () => { markContacted(); notify(NOTICE.emailCopied()); };
+  document.addEventListener("email:copied", copied);
+  document.addEventListener("copy", () => { if (PROFILE.email && String(getSelection()).includes(PROFILE.email)) copied(); });
+
+  // idle: nothing moved for NOTIFY.idle seconds (time in another tab doesn't count)
+  let lastMove = Date.now();
+  ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"].forEach((t) =>
+    addEventListener(t, () => { lastMove = Date.now(); }, { capture: true, passive: true }));
+  document.addEventListener("visibilitychange", () => { lastMove = Date.now(); });
+  const idleCheck = setInterval(() => {
+    if (document.hidden || Date.now() - lastMove < NOTIFY.idle * 1000) return;
+    clearInterval(idleCheck);
+    notify(NOTICE.idle());
+  }, 1000);
+
+  // exit intent (desktop): the mouse leaves the page through the top
+  const loadedAt = Date.now();
+  document.addEventListener("mouseout", (e) => {
+    if (e.relatedTarget || e.clientY > 0 || isMobile() || Date.now() - loadedAt < 8000) return;
+    notify(NOTICE.exit());
+  });
+}
+
+function initNotifications() {
+  const stack = document.createElement("div");
+  stack.className = "notif-stack";
+  stack.id = "notif-stack";
+  stack.setAttribute("role", "region");
+  stack.setAttribute("aria-label", "Notifications");
+  stack.setAttribute("aria-live", "polite");
+  document.body.appendChild(stack);
+
+  const moon = $(".mb-dnd"), clock = $(".mb-clock");
+  moon.addEventListener("click", () => openFocusPanel(moon));
+  clock.addEventListener("click", () => openNotificationCenter(clock));
+  setDnd(notifs.dnd);
+  notificationTriggers();
+
+  if (DEV) {
+    // Testing helpers (localhost or ?dev only). In the browser console:
+    //   notifyDev.fire("rate")      show any notification now (names: notifyDev.fire() lists them)
+    //   notifyDev.track()           visits, projects viewed, contacted, queue…
+    //   notifyDev.reset()           forget this session (Alt+Shift+R)   notifyDev.reset(true): brand-new visitor (Alt+Shift+N)
+    window.notifyDev = {
+      fire(name, projectId) {
+        if (!NOTICE[name]) return Object.keys(NOTICE);
+        const p = PROJECTS.find((q) => q.id === projectId) || realProjects()[0];
+        const n = NOTICE[name](p);
+        return notify({ ...n, id: `${n.id}:dev-${Date.now()}`, instant: true, valid: null });
+      },
+      track: () => ({ visits: track.visits, projectsViewed: [...track.viewed], contacted: track.contacted, dnd: notifs.dnd,
+        sound: notifs.sound, queued: notifs.queue.map((n) => n.id), seen: [...notifs.seen] }),
+      reset(everything = false) {
+        try {
+          sessionStorage.clear();
+          if (everything) ["visit-count", "notify-dnd", "notify-sound"].forEach((k) => localStorage.removeItem(k));
+        } catch { /* storage unavailable */ }
+        location.reload();
+      },
+    };
+    addEventListener("keydown", (e) => {
+      if (!e.altKey || !e.shiftKey) return;
+      if (e.code === "KeyR") { e.preventDefault(); notifyDev.reset(); }
+      if (e.code === "KeyN") { e.preventDefault(); notifyDev.reset(true); }
+    });
+    console.info("[notifications] dev tools: notifyDev.fire(name) · notifyDev.track() · Alt+Shift+R = reset session · Alt+Shift+N = new visitor");
+  }
 }
 
 /* ---------- Keyboard ---------- */
+// Esc closes an open menu first (and nothing else); otherwise it closes the window in front.
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !openMenu) return;
+  const btn = openMenu.btn;
+  closeMenu();
+  btn?.focus();
+  e.stopImmediatePropagation();
+}, true);
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  const active = [...wins.entries()].find(([, w]) => w.el.classList.contains("active"));
+  const active = activeWin();
   if (active) closeWin(active[0]);
 });
 
@@ -792,6 +1682,65 @@ function liveWallpaper() {
   requestAnimationFrame(frame);
 }
 
+/* =========================================================
+   ANALYTICS — click counts sent to Umami (see index.html).
+   Dashboard: cloud.umami.is → your site → Events.
+   Only counted on the live site; on localhost each event is logged to the console instead.
+   ========================================================= */
+function trackEvent(name, data) {
+  if (DEV) console.info("[analytics]", name, data || "");
+  try { window.umami?.track(name, data); } catch {}
+}
+
+function initAnalytics() {
+  const projectOf = (id) => PROJECTS.find((q) => `p:${q.id}` === id);
+  const where = (node) => node.closest(".dock") ? "Dock"
+    : node.closest(".menu, .menubar") ? "Menu"
+    : node.closest(".notif, .nc") ? "Notification"
+    : node.closest(".win")?.getAttribute("aria-label") || "Desktop";
+
+  // windows: projects (and whether they're read to the end), Resume, Contact card, About, Notes
+  document.addEventListener("win:open", ({ detail: { id, el } }) => {
+    const p = projectOf(id);
+    if (p) {
+      const project = p.title || p.name;
+      trackEvent(p.type === "folder" ? "Gallery opened" : "Project opened", { project });
+      const body = $(".win-body", el);
+      let done = false;
+      body?.addEventListener("scroll", () => {
+        const max = body.scrollHeight - body.clientHeight;
+        if (!done && max > 300 && body.scrollTop / max >= 0.98) { done = true; trackEvent("Project read to end", { project }); }
+      }, { passive: true });
+      return;
+    }
+    const named = { resume: "Resume opened", contact: "Contact card opened", about: "About opened", notes: "Notes opened" };
+    if (named[id]) trackEvent(named[id]);
+  });
+  document.addEventListener("note:show", ({ detail }) => trackEvent("Note viewed", { note: detail.title }));
+  document.addEventListener("email:copied", () => trackEvent("Email copied"));
+
+  // links: resume download / PDF, email, phone, LinkedIn / Instagram / Behance, Behance project pages
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    if (!a) return;
+    const href = a.getAttribute("href"), from = where(a);
+    if (a.hasAttribute("download")) return trackEvent("Resume downloaded", { from });
+    if (href === PROFILE.resume && !a.hasAttribute("data-resume")) return trackEvent("Resume PDF opened", { from });
+    if (href.startsWith("mailto:")) return trackEvent("Email clicked", { from });
+    if (href.startsWith("tel:")) return trackEvent("Phone clicked", { from });
+    if (!/^https?:/.test(href)) return;
+    const link = LINKS.find((l) => l.url === href);
+    if (link) return trackEvent(`${link.label} clicked`, { from });
+    const project = PROJECTS.find((p) => p.link === href);
+    if (project) return trackEvent("Behance project clicked", { project: project.title || project.name });
+    if (href === WIDGET.link) return trackEvent("Vector Portraits widget clicked");
+    trackEvent("Outbound link", { url: href, from });
+  }, true);
+}
+
+renderMenubar();
+initAnalytics();
+initNotifications();
 renderIcons();
 renderWidget();
 renderDock();
