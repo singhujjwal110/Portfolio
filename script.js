@@ -1699,17 +1699,21 @@ function initAnalytics() {
     : node.closest(".notif, .nc") ? "Notification"
     : node.closest(".win")?.getAttribute("aria-label") || "Desktop";
 
+  // each project gets its own event names, so the dashboard lists them one per row:
+  // "Opened: EVOLVE", "Read to end: EVOLVE", "Behance: EVOLVE" (uses the short `name`, else the title)
+  const label = (p) => p.name || p.title;
+
   // windows: projects (and whether they're read to the end), Resume, Contact card, About, Notes
   document.addEventListener("win:open", ({ detail: { id, el } }) => {
     const p = projectOf(id);
     if (p) {
-      const project = p.title || p.name;
-      trackEvent(p.type === "folder" ? "Gallery opened" : "Project opened", { project });
+      const project = label(p);
+      trackEvent(`Opened: ${project}`);
       const body = $(".win-body", el);
       let done = false;
       body?.addEventListener("scroll", () => {
         const max = body.scrollHeight - body.clientHeight;
-        if (!done && max > 300 && body.scrollTop / max >= 0.98) { done = true; trackEvent("Project read to end", { project }); }
+        if (!done && max > 300 && body.scrollTop / max >= 0.98) { done = true; trackEvent(`Read to end: ${project}`); }
       }, { passive: true });
       return;
     }
@@ -1732,7 +1736,7 @@ function initAnalytics() {
     const link = LINKS.find((l) => l.url === href);
     if (link) return trackEvent(`${link.label} clicked`, { from });
     const project = PROJECTS.find((p) => p.link === href);
-    if (project) return trackEvent("Behance project clicked", { project: project.title || project.name });
+    if (project) return trackEvent(`Behance: ${label(project)}`);
     if (href === WIDGET.link) return trackEvent("Vector Portraits widget clicked");
     trackEvent("Outbound link", { url: href, from });
   }, true);
