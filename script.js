@@ -979,6 +979,8 @@ function renderDock() {
   const item = (inner, label, { cls = "", ...attrs }) => `<${attrs.href ? "a" : "button"} class="dock-item${cls ? " " + cls : ""}" aria-label="${esc(label)}" ${Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(" ")}>${inner}<span class="dock-tip">${esc(label)}</span></${attrs.href ? "a" : "button"}>`;
   dock.innerHTML =
     item(`<span class="dock-avatar"><span class="face"><img src="${esc(PROFILE.avatar)}" alt=""><img class="back" src="${esc(PROFILE.avatar)}" alt=""></span></span>`, "About Me", { "data-win": "about" }) +
+    // computers only: Resume (on phones it shows up as a running app while it's open)
+    item(ICONS.resume, "Resume", { "data-win": "resume", cls: "desktop-only" }) +
     // phones only: there's no Notes widget on phones, so Notes keeps its place in the dock there
     item(ICONS.notes, "Notes", { "data-win": "notes", cls: "phone-only" }) +
     `<span class="dock-sep" aria-hidden="true"></span>` +
@@ -988,7 +990,7 @@ function renderDock() {
   dock.querySelectorAll(".dock-item[data-win]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.win;
     if (!wins.has(id)) { b.classList.remove("bounce"); void b.offsetWidth; b.classList.add("bounce"); }
-    ({ about: openAbout, notes: openNotes })[id]?.();
+    ({ about: openAbout, resume: openResume, notes: openNotes })[id]?.();
   }));
 
   // clicking an open project's dock icon brings its window back to the front (and un-minimises it)
@@ -1000,13 +1002,13 @@ function renderDock() {
     updateState();
   });
   syncDockApps();
-  // phone ↔ desktop (e.g. resizing the window): the phone-only Notes icon comes or goes, so recount
+  // phone ↔ desktop (e.g. resizing the window): the Resume / Notes icons come or go, so recount
   matchMedia("(max-width: 700px)").addEventListener("change", syncDockApps);
 }
 
 /* Like running apps on a Mac: while a project (or Notes / the Contact card) is open, its icon sits in the dock
    after a divider, with a dot under it. It pops in when the window opens and shrinks away when it closes.
-   Windows that already have their own icon in the dock (About Me; Notes on phones) just get the dot. */
+   Windows that already have their own icon in the dock (About Me; Resume on computers; Notes on phones) just get the dot. */
 function dockAppFor(id) {
   if (id === "resume") return { label: "Resume", icon: `<span class="dock-app bare">${ICONS.resume}</span>` };
   if (id === "notes") return { label: "Notes", icon: `<span class="dock-app bare">${ICONS.notes}</span>` };

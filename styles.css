@@ -687,6 +687,7 @@ button { font: inherit; }
   .notes-widget { display: none; }
   .photos-widget { display: none; }   /* the Photos widget is for computers only */
   .dock-item.phone-only { display: block; }
+  .dock-item.desktop-only { display: none; }
   .widget, .widget.expanded { position: static; grid-column: 1 / -1; width: 100%; max-width: 340px; justify-self: center; touch-action: auto; margin-bottom: 6px; }
   /* phone widget: title + Shuffle on top, then one straight row of 3 portraits (the 4th is hidden) */
   .widget { display: flex; flex-direction: column; gap: 12px; padding: 14px 13px 13px; order: 1; margin: 8px 0 0; }   /* order: after the projects */
