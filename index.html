@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Ujjwal Singh — Visual Designer</title>
   <meta name="description" content="Portfolio of Ujjwal Singh, visual designer — branding, illustration and more." />
@@ -18,7 +19,11 @@
   <main class="desktop" id="desktop">
     <h1 class="sr-only">Ujjwal Singh — Visual Designer</h1>
     <div class="wallpaper" id="wallpaper" aria-hidden="true">
-      <img class="figure" id="figure" src="assets/illustration.jpg" alt="" width="427" height="581" />
+      <!-- dark mode (computers only): a cut-out version, as the light one blends its white background away -->
+      <picture>
+        <source media="(prefers-color-scheme: dark) and (min-width: 701px)" srcset="assets/illustration-dark.png" />
+        <img class="figure" id="figure" src="assets/illustration.jpg" alt="" width="427" height="581" />
+      </picture>
     </div>
     <!-- Everything below is generated from the config at the top of script.js -->
     <div class="icons" id="icons" aria-label="Projects"></div>

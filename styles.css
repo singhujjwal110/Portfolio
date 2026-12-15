@@ -228,7 +228,7 @@ button { font: inherit; }
 
 /* ---------- Desktop icons ---------- */
 .icons { position: absolute; inset: var(--menu-h) 0 0; }
-.icon.tidying, .widget.tidying { transition: left .55s cubic-bezier(.3,1.25,.5,1), top .55s cubic-bezier(.3,1.25,.5,1) !important; }
+.icon.tidying, .widget.tidying, .notes-widget.tidying, .photos-widget.tidying { transition: left .55s cubic-bezier(.3,1.25,.5,1), top .55s cubic-bezier(.3,1.25,.5,1) !important; }
 .icon {
   position: absolute; width: 140px;
   display: flex; flex-direction: column; align-items: center; gap: 4px;
@@ -441,6 +441,78 @@ button { font: inherit; }
 .widget-shuffle:active, .widget-shuffle:disabled { background: var(--us); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--us-deep); }
 .widget-shuffle:disabled { cursor: progress; }
 .widget-shuffle:focus-visible { outline: 3px solid #f7b77a; outline-offset: 3px; }
+
+/* Notes widget (macOS Notes, folder style, light): yellow header with a folder, then rows on the same
+   frosted white glass as the Vector Portraits widget, one per note.
+   Desktop only — hidden on phones (see the phone section). */
+.notes-widget {
+  position: absolute; z-index: 1; width: clamp(240px, 19vw, 290px); overflow: hidden;
+  background: rgba(255,255,255,.62); -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
+  border-radius: 22px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.1), inset 0 0 0 .5px rgba(255,255,255,.7);
+  user-select: none; -webkit-user-select: none; touch-action: none;
+  animation: pop .55s cubic-bezier(.2,.9,.3,1.3) .4s both;
+  transition: box-shadow .3s ease, translate .32s cubic-bezier(.34,1.56,.64,1), scale .32s cubic-bezier(.34,1.56,.64,1);
+}
+@media (hover: hover) {
+  .notes-widget:not(.dragging):hover { translate: 0 -4px; scale: 1.02; box-shadow: 0 22px 44px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.1), inset 0 0 0 .5px rgba(255,255,255,.7); }
+}
+.notes-widget.dragging { cursor: grabbing; box-shadow: 0 22px 50px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.1); }
+.nw-head {
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 16px; border: 0;
+  font: inherit; font-size: 15px; font-weight: 600; color: #fff; text-align: left; cursor: pointer;
+  background: linear-gradient(180deg, #fddc52 0%, #f3c23a 100%);
+  text-shadow: 0 .5px 1px rgba(150,100,0,.25);
+}
+.nw-head svg { width: 21px; height: 17px; flex: none; filter: drop-shadow(0 .5px 1px rgba(150,100,0,.25)); }
+/* the dotted "torn paper" line under the header */
+.nw-list { position: relative; padding-top: 4px; }
+.nw-list::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: radial-gradient(circle, rgba(0,0,0,.18) .9px, transparent 1.2px) 0 0 / 4px 2px repeat-x;
+}
+.nw-row {
+  display: block; width: 100%; padding: 10px 16px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 13px; line-height: 1.3; color: #1d1d1f; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s ease;
+}
+.nw-row + .nw-row { box-shadow: inset 0 .5px 0 rgba(0,0,0,.12); }
+.nw-row:last-child { padding-bottom: 12px; }
+@media (hover: hover) {
+  .nw-row:hover { background: rgba(0,0,0,.05); }
+  .nw-head:hover { background: linear-gradient(180deg, #ffe066 0%, #f6c843 100%); }
+}
+.nw-row:focus-visible, .nw-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Photos widget (macOS Photos, 4:3): the photo over a blurred copy of itself, a caption bottom-left;
+   photos cross-fade and grow in slowly. */
+.photos-widget {
+  position: absolute; z-index: 1; width: 260px; aspect-ratio: 4 / 3;   /* on computers script.js sets the exact size to fit */
+  border-radius: 22px; overflow: hidden; background: #8e8e93;
+  box-shadow: 0 12px 32px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.12);
+  user-select: none; -webkit-user-select: none; touch-action: none;
+  animation: pop .55s cubic-bezier(.2,.9,.3,1.3) .5s both;
+  transition: box-shadow .3s ease, translate .32s cubic-bezier(.34,1.56,.64,1), scale .32s cubic-bezier(.34,1.56,.64,1);
+}
+@media (hover: hover) {
+  .photos-widget:not(.dragging):hover { translate: 0 -4px; scale: 1.02; box-shadow: 0 22px 44px rgba(0,0,0,.24), 0 0 0 .5px rgba(0,0,0,.12); }
+}
+.photos-widget.dragging { cursor: grabbing; box-shadow: 0 22px 50px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.12); }
+.pw-open { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: inherit; }
+.pw-open:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* a slide: the whole photo (contain) over a blurred copy of it that fills the widget (cover) */
+.pw-slide { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.pw-slide.show { opacity: 1; }
+.pw-bg, .pw-img { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-user-drag: none; }
+.pw-bg { object-fit: cover; filter: blur(18px) saturate(1.25) brightness(.85); transform: scale(1.25); }
+.pw-img { object-fit: contain; transform: scale(.96); transition: transform 6s ease-out; filter: drop-shadow(0 4px 14px rgba(0,0,0,.25)); }
+.pw-slide.show .pw-img { transform: none; }
+.pw-bg:not([src]), .pw-img:not([src]) { visibility: hidden; }
+.pw-open::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.42)); pointer-events: none; }
+.pw-caption {
+  position: absolute; left: 16px; bottom: 12px; z-index: 1;
+  font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.35);
+}
+@media (prefers-reduced-motion: reduce) { .pw-slide, .pw-img { transition: none; } .pw-img { transform: none; } }
 .masonry img, .masonry video { display: block; width: 100%; max-width: 100%; margin-bottom: 8px; break-inside: avoid; border-radius: 4px; }
 
 /* About window: laid out like macOS "About This Mac" */
@@ -571,6 +643,8 @@ button { font: inherit; }
 .dock-app.doc { padding: 3px 7px 0; border-radius: 4px; }                     /* the resume, as a page */
 .dock-app.doc img { object-position: top; border-radius: 2px 2px 0 0; }
 .dock-app.folder { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+.dock-app.bare { background: none; box-shadow: none; border-radius: 0; overflow: visible; }  /* icons that are already a tile (Notes) */
+.dock-item.phone-only { display: none; }
 .dock-app.placeholder { display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: 15px; }
 .dock .entering { animation: dock-in .4s cubic-bezier(.3, 1.35, .5, 1); }
 .dock .leaving { animation: dock-out .28s ease-in forwards; pointer-events: none; }
@@ -590,7 +664,7 @@ button { font: inherit; }
   .mb-left { display: none; }
   .desktop { overflow-y: auto; }
   .wallpaper { position: fixed; inset: -16px 0; }   /* stays put while the home screen scrolls */
-  .figure { height: auto; width: 108vw; bottom: 0; opacity: .9; }
+  .figure { height: auto; width: 108vw; bottom: 0; opacity: .9; filter: blur(9px); }   /* phones: the home-screen illustration is soft, like an iOS wallpaper behind apps */
   .icons {
     position: relative; inset: auto; min-height: 100%;
     display: grid; grid-template-columns: repeat(2, 1fr); align-content: start;
@@ -610,6 +684,9 @@ button { font: inherit; }
   .win-title { font-size: 14px; }
   .win-tools .mac-btn { padding: 0 10px; }
   .meta { grid-template-columns: 1fr; }
+  .notes-widget { display: none; }
+  .photos-widget { position: static; grid-column: 1 / -1; order: 2; width: 100%; max-width: 340px; justify-self: center; touch-action: auto; margin-top: 4px; }
+  .dock-item.phone-only { display: block; }
   .widget, .widget.expanded { position: static; grid-column: 1 / -1; width: 100%; max-width: 340px; justify-self: center; touch-action: auto; margin-bottom: 6px; }
   /* phone widget: title + Shuffle on top, then one straight row of 3 portraits (the 4th is hidden) */
   .widget { display: flex; flex-direction: column; gap: 12px; padding: 14px 13px 13px; order: 1; margin: 8px 0 0; }   /* order: after the projects */
@@ -646,4 +723,143 @@ button { font: inherit; }
   @keyframes notif-lift { to { transform: translateY(calc(-100% - 40px)); opacity: 0; } }
   .notif-close { left: auto; right: -5px; }
   .nc { left: 8px; right: 8px; width: auto; max-width: none; }
+}
+
+/* =========================================================
+   Dark mode — follows the visitor's system setting (System Settings → Appearance), on computers only:
+   phones (≤ 700px wide) always stay light. Everything below only re-colours; the layout doesn't change.
+   ========================================================= */
+@media (prefers-color-scheme: dark) and (min-width: 701px) {
+  :root { --text: #f5f5f7; --muted: #a1a1a6; --line: #3a3a3c; color-scheme: dark; }
+  body { background: #48484c; }
+  .noscript { background: #2c2c2e; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28); border: 3px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,.45); }
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-color: rgba(255,255,255,.3) transparent; } }
+
+  /* menu bar + menus */
+  .menubar { color: rgba(255,255,255,.9); background: rgba(30,30,32,.55); box-shadow: 0 .5px 0 rgba(0,0,0,.6); }
+  .mb-item.open, .mb-item:focus-visible, .mb-item.mb-dnd.open, .mb-item.mb-clock.open { background: rgba(255,255,255,.16); }
+  .mb-item.logo img { box-shadow: 0 0 0 .5px rgba(255,255,255,.3); }
+  .menu {
+    color: rgba(255,255,255,.9); background: rgba(40,40,42,.78);
+    box-shadow: 0 0 0 .5px rgba(0,0,0,.7), inset 0 0 0 .5px rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.2);
+  }
+  .menu-item[aria-disabled], .menu-item[aria-disabled]:focus { color: rgba(255,255,255,.3); }
+  .menu-key { color: rgba(255,255,255,.45); }
+  .menu-sep { background: rgba(255,255,255,.12); }
+  .menu-ic img { box-shadow: 0 0 0 .5px rgba(255,255,255,.2); }
+
+  /* Focus panel, notifications, Notification Center */
+  .cc, .notif, .nc {
+    background: rgba(40,40,42,.72); color: rgba(255,255,255,.9);
+    box-shadow: 0 0 0 .5px rgba(0,0,0,.6), inset 0 0 0 .5px rgba(255,255,255,.12), 0 10px 30px rgba(0,0,0,.4);
+  }
+  .cc-tile, .cc-row { background: rgba(255,255,255,.07); box-shadow: 0 0 0 .5px rgba(255,255,255,.06); }
+  .cc-icon { background: rgba(255,255,255,.12); color: rgba(255,255,255,.85); }
+  .cc-label small { color: rgba(255,255,255,.5); }
+  .cc-row span { color: rgba(255,255,255,.88); }
+  .switch { background: rgba(255,255,255,.18); }
+  .notif-head, .notif-typing { color: rgba(255,255,255,.5); }
+  .notif-body { color: rgba(255,255,255,.82); }
+  .notif-icon img { box-shadow: 0 0 0 .5px rgba(255,255,255,.15); }
+  .typing-dots { background: rgba(255,255,255,.12); }
+  .typing-dots i { background: rgba(255,255,255,.6); }
+  .notif-btn { color: rgba(255,255,255,.9); background: rgba(255,255,255,.12); }
+  .notif-btn:hover { background: rgba(255,255,255,.17); }
+  .notif-btn:active { background: rgba(255,255,255,.22); }
+  .notif-close { color: rgba(255,255,255,.8); background: rgba(58,58,60,.96); box-shadow: 0 0 0 .5px rgba(0,0,0,.5), 0 1px 4px rgba(0,0,0,.4); }
+  .nc { background: rgba(30,30,32,.62); }
+  .nc .notif { background: rgba(255,255,255,.08); box-shadow: 0 0 0 .5px rgba(255,255,255,.07), 0 1px 3px rgba(0,0,0,.2); }
+  .nc-clear { color: rgba(255,255,255,.8); background: rgba(255,255,255,.12); }
+  .nc-clear:hover { background: rgba(255,255,255,.18); }
+  .nc-empty { color: rgba(255,255,255,.45); }
+
+  /* push buttons (macOS dark: a lighter grey button) */
+  .mac-btn { color: rgba(255,255,255,.9); background: #5b5b5e; box-shadow: 0 0 0 .5px rgba(0,0,0,.5), inset 0 .5px 0 rgba(255,255,255,.18), 0 .5px 2px rgba(0,0,0,.3); }
+  .mac-btn:active { background: #6e6e72; }
+
+  /* desktop: a medium-grey wallpaper; the figure is a cut-out PNG here (see index.html), so no multiply blend */
+  .desktop { background: #48484c; }
+  .wallpaper { background: linear-gradient(180deg, #5e5e63 0%, #4f4f54 45%, #414145 100%); }
+  .figure { mix-blend-mode: normal; opacity: .92; }
+  .thumb { border-color: #3a3a3c; background: #2c2c2e; box-shadow: 0 6px 16px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.08); }
+  .icon:hover .thumb-wrap, .icon.selected .thumb-wrap, .icon:focus-visible .thumb-wrap { background: rgba(255,255,255,.12); }
+  .label { text-shadow: 0 1px 2px rgba(0,0,0,.8), 0 0 12px rgba(0,0,0,.4); }
+
+  /* windows */
+  .win { background: #1e1e1e; box-shadow: 0 0 0 .5px rgba(0,0,0,.7), inset 0 0 0 .5px rgba(255,255,255,.12), 0 8px 26px rgba(0,0,0,.4); }
+  .win.active { box-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.14), 0 26px 70px rgba(0,0,0,.6), 0 8px 18px rgba(0,0,0,.3); }
+  .win-bar { background: rgba(30,30,30,.8); }
+  .win.scrolled .win-bar { box-shadow: 0 .5px 0 rgba(0,0,0,.6); }
+  .tl { box-shadow: inset 0 0 0 .5px rgba(0,0,0,.25); }
+  .win:not(.active) .tl { background: #4a4a4c; box-shadow: none; }
+  .win-title { color: rgba(255,255,255,.88); }
+  .win-sub { color: rgba(255,255,255,.5); }
+  .win:not(.active) .win-title, .win:not(.active) .win-sub { color: rgba(255,255,255,.35); }
+  .win-side { background: rgba(40,40,42,.82); box-shadow: inset -.5px 0 0 rgba(0,0,0,.6); }
+  .side-head { color: rgba(255,255,255,.45); }
+  .win-main, .win.sidebar-win::before { background: #1e1e1e; }
+  .win.scrolled .win-main { border-top-color: rgba(0,0,0,.6); }
+  .side-item { color: rgba(255,255,255,.88); }
+  .side-item small { color: rgba(255,255,255,.4); }
+  .side-item:hover { background: rgba(255,255,255,.06); }
+  .side-item.active { background: rgba(255,255,255,.12); }
+  .side-item svg { color: #0a84ff; }
+  .gallery img, .gallery video { background: #2a2a2c; }
+  .gallery-empty { border-color: #3a3a3c; color: #8e8e93; }
+
+  /* About / Contact */
+  .about-photo { box-shadow: 0 0 0 .5px rgba(255,255,255,.15), 0 6px 18px rgba(0,0,0,.4); }
+  .about-sub { color: rgba(255,255,255,.5); }
+  .about-specs dt { color: rgba(255,255,255,.88); }
+  .about-specs dd { color: rgba(255,255,255,.55); }
+  .about-specs a, .contact-rows a { color: #0a84ff; }
+  .contact-rows, .about-bio { background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08); }
+  .contact-rows div + div { box-shadow: inset 0 .5px 0 rgba(255,255,255,.08); }
+  .contact-rows dt { color: rgba(255,255,255,.45); }
+  .about-bio { color: rgba(255,255,255,.8); }
+
+  /* Notes window: the selected note stays Notes-yellow, with dark text on it */
+  .note-item { color: rgba(255,255,255,.88); }
+  .note-item small { color: rgba(255,255,255,.7); }
+  .note-item small span { color: rgba(255,255,255,.42); }
+  .note-item:hover { background: rgba(255,255,255,.06); }
+  .note-item.active { background: #c9a227; color: #1d1d1f; }
+  .note-item.active small { color: rgba(0,0,0,.7); }
+  .note-item.active small span { color: rgba(0,0,0,.5); }
+  .note-date { color: rgba(255,255,255,.4); }
+  .note-view .muted { color: #98989d; }
+  .note-view .role .position { color: #e5e5ea; }
+
+  /* Resume (Preview): the page stays white on a dark grey background */
+  .win.resume { background: #2b2b2d; }
+  .win.resume .win-bar { background: rgba(40,40,42,.82); }
+  .resume-page img { box-shadow: 0 1px 3px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.5); }
+
+  /* Vector Portraits widget */
+  .widget { background: rgba(40,40,42,.6); box-shadow: 0 12px 32px rgba(0,0,0,.4), 0 0 0 .5px rgba(0,0,0,.5), inset 0 0 0 .5px rgba(255,255,255,.12); }
+  .widget-ph { background: rgba(255,255,255,.06); }
+  .widget-text b { color: #f5f5f7; }
+  .widget-text span { color: #98989d; }
+  .widget-shuffle { color: #fdd0a6; background: #2c2c2e; }
+  .widget-shuffle:active, .widget-shuffle:disabled { color: #6e3509; }
+
+  .photos-widget { background: #3a3a3c; box-shadow: 0 12px 32px rgba(0,0,0,.4), 0 0 0 .5px rgba(0,0,0,.5); }
+
+  /* Notes widget */
+  .notes-widget { background: rgba(40,40,42,.6); box-shadow: 0 12px 32px rgba(0,0,0,.4), 0 0 0 .5px rgba(0,0,0,.5), inset 0 0 0 .5px rgba(255,255,255,.12); }
+  .nw-list::before { background: radial-gradient(circle, rgba(255,255,255,.22) .9px, transparent 1.2px) 0 0 / 4px 2px repeat-x; }
+  .nw-row { color: rgba(255,255,255,.88); }
+  .nw-row + .nw-row { box-shadow: inset 0 .5px 0 rgba(255,255,255,.12); }
+  @media (hover: hover) { .nw-row:hover { background: rgba(255,255,255,.07); } }
+
+  /* Dock */
+  .dock { background: rgba(40,40,42,.4); border-color: rgba(255,255,255,.14); box-shadow: 0 8px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.1); }
+  .dock-sep { background: rgba(255,255,255,.22); }
+  .dock-tip { background: #2c2c2e; color: #f5f5f7; box-shadow: 0 0 0 .5px rgba(255,255,255,.1), 0 2px 10px rgba(0,0,0,.4); }
+  .dock-tip::after { border-top-color: #2c2c2e; }
+  .dock-item.running::after { background: rgba(255,255,255,.7); }
+  .dock-app { box-shadow: 0 1px 3px rgba(0,0,0,.5), inset 0 0 0 .5px rgba(255,255,255,.1); }
+  .dock-app.folder, .dock-app.bare { box-shadow: none; }
 }

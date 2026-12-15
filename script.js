@@ -41,7 +41,7 @@ const CONTACT_SUBJECT = "Hello from your portfolio";
 // each with its own item in the window's sidebar.
 const PROJECTS = [
   {
-    id: "snapdeal-sale-branding", name: "Sale Branding", title: "Snapdeal: Sale Branding", x: 24, y: 12,
+    id: "snapdeal-sale-branding", name: "Sale Branding", title: "Snapdeal: Sale Branding", x: 65, y: 12,
     thumb: "assets/work/snapdeal/cover-thumb.jpg", ratio: "1381/1080",
     // Text from the Behance case study. A blank line (\n) starts a new paragraph.
     description:
@@ -54,11 +54,12 @@ const PROJECTS = [
       "Software": "Photoshop, Illustrator, InDesign, Figma",
     },
     link: "https://www.behance.net/gallery/256288459/Snapdeal-Sale-Branding",
+    seamless: true,                             // images stack with no gap between them
     images: Array.from({ length: 23 }, (_, i) => `assets/work/snapdeal/${String(i + 1).padStart(2, "0")}.${i + 1 === 21 ? "mp4" : "jpg"}`),
   },
   // ---- TODO: replace these placeholders with your real projects ----
   {
-    id: "evolve-ather", name: "EVOLVE", title: "EVOLVE — Ather Community Branding", x: 27, y: 50,
+    id: "evolve-ather", name: "EVOLVE", title: "EVOLVE — Ather Community Branding", x: 75, y: 28,
     thumb: "assets/work/evolve/cover-thumb.jpg", ratio: "808/632",
     description:
       "The challenge set by Ather for Kyoorius Young Blood 2025 was to design a youth-led rider collective that transforms its users into a connected tribe. We asked ourselves how to make electric mobility not just smart, but socially exciting and culturally relevant for Gen Z. EVOLVE is our answer — a youth-driven electric community that blends bold design with real-world experiences. It’s not just about scooters; it’s about a lifestyle that celebrates progress, connection, and shared energy. Through dynamic branding and activation campaigns that live both outdoors and digitally, EVOLVE turns everyday rides into expressions of identity, belonging, and change — making sustainability feel cool, collective, and full of motion.",
@@ -68,6 +69,7 @@ const PROJECTS = [
       "Software": "Illustrator, Photoshop, After Effects, Figma",
     },
     link: "https://www.behance.net/gallery/237287685/EVOLVE-Ather-Community-Branding",
+    seamless: true,                             // images stack with no gap between them
     images: [
       "assets/work/evolve/01.mp4",
       "assets/work/evolve/02.png",
@@ -100,7 +102,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: "snapdeal-growing-collection", name: "The Growing Collection", title: "Snapdeal: The Growing Collection", x: 15, y: 68,
+    id: "snapdeal-growing-collection", name: "The Growing Collection", title: "Snapdeal: The Growing Collection", x: 64, y: 46,
     thumb: "assets/work/snapdeal-growing/cover-thumb.jpg", ratio: "808/632",
     description:
       "This project brings together my best work at Snapdeal, showing what I contributed, how I think as a designer, and how each task helped me grow. It reflects my journey creating visuals for the app, website, and campaigns — and it will keep expanding as I continue learning and adding new work.",
@@ -110,6 +112,7 @@ const PROJECTS = [
       "Software": "Photoshop, Adobe XD, Illustrator",
     },
     link: "https://www.behance.net/gallery/239112777/Snapdeal-The-Growing-Collection",
+    seamless: true,                             // images stack with no gap between them
     images: [
       "assets/work/snapdeal-growing/01.jpg",
       "assets/work/snapdeal-growing/02.jpg",
@@ -140,7 +143,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: "jim-beam-vibe", name: "Jim Beam Vibe", title: "Jim Beam Vibe — Non Alcoholic Drink", x: 65, y: 8,
+    id: "jim-beam-vibe", name: "Jim Beam Vibe", title: "Jim Beam Vibe — Non Alcoholic Drink", x: 76, y: 4,
     thumb: "assets/work/jim-beam-vibe/thumb-smoked-vanilla.jpg", ratio: "16/9",
     description:
       "The challenge set by Jim Beam was to reimagine the brand as a credible non-alcoholic offering for the new generation embracing a sober-curious lifestyle. We asked ourselves how to create a product that speaks to their values of authenticity, creativity, and social connection. For us, it was not just about removing alcohol but about offering a product that enhances social experiences and allows people to live with confidence and playfulness. Jim Beam Vibe offers bold, flavorful mocktails that stay true to Jim Beam’s craftsmanship, designed for Gen Z, who value mindful living and want to enjoy social moments without alcohol. It’s a celebration of confidence, creativity, and living in the moment, crafted to connect with those who want to enjoy life’s moments without compromise.",
@@ -179,7 +182,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: "moxies-angle", name: "Moxie's Angle", title: "Moxie's Angle — Sampler Packaging", x: 81, y: 20,
+    id: "moxies-angle", name: "Moxie's Angle", title: "Moxie's Angle — Sampler Packaging", x: 86, y: 16,
     thumb: "assets/work/moxie/thumb-moxie.jpg", ratio: "16/9",
     description:
       "A packaging that stays with you beyond product that reminding you of your strength, your style and most important in what you stand for, because we know hair is everything.",
@@ -206,7 +209,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: "gallery", title: "Gallery", type: "folder", x: 71, y: 40,
+    id: "gallery", title: "Gallery", type: "folder", x: 85, y: 42,
     description: "Photographs from the ghats of Varanasi and Pushkar, Rajasthan.",
     // named sets: each is its own block (Varanasi first, then Pushkar) and gets an item in the window's sidebar
     images: [
@@ -215,7 +218,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: "indian-coffee-house", name: "ICH Journey", title: "The Journey of Indian Coffee House: Animation", x: 84, y: 59,
+    id: "indian-coffee-house", name: "ICH Journey", title: "The Journey of Indian Coffee House: Animation", x: 79, y: 60,
     thumb: "assets/work/indian-coffee-house/thumb-ich.jpg", ratio: "16/9",
     description:
       "Dive into the incredible story of the Indian Coffee House, a symbol of India’s cultural and political heritage. This animation takes you on a journey starting from its origins in the 1940s under British rule to its transformation into a workers' cooperative in 1957.\n" +
@@ -226,6 +229,7 @@ const PROJECTS = [
       "Software": "Illustrator, After Effects, Premiere Pro",
     },
     link: "https://www.behance.net/gallery/214364175/The-Journey-of-Indian-Coffee-House-Animation",
+    seamless: true,                             // images stack with no gap between them
     images: [
       "assets/work/indian-coffee-house/01.jpg",
       "assets/work/indian-coffee-house/02.jpg",
@@ -243,7 +247,7 @@ const PROJECTS = [
     ],
   },
   {
-    id: "know-your-surroundings", name: "Know Your Surroundings", title: "Know Your Surroundings — Board Game for Kids", x: 68, y: 70,
+    id: "know-your-surroundings", name: "Know Your Surroundings", title: "Know Your Surroundings — Board Game for Kids", x: 68, y: 75,
     thumb: "assets/work/know-your-surroundings/thumb-kys-22.jpg", ratio: "1400/976",
     description: "“Know Your Surroundings” is a board game designed to communicate effectively with kids aged 10–12 years, educating them about socially relevant topics like recognizing good and bad touch. The objective is to create an engaging and fun experience for children while providing important education on these sensitive issues.",
     details: {
@@ -266,6 +270,29 @@ const WIDGET = {
   autoShuffle: 20,                      // seconds without a Shuffle click before it shuffles by itself (0 = off)
   link: "https://www.behance.net/gallery/115313415/VECTOR-PORTRAITS",
   images: Array.from({ length: 14 }, (_, i) => `assets/work/vector-portraits/${String(i + 1).padStart(2, "0")}.jpg`),
+};
+
+// Photos widget (like the macOS Photos widget, a bit taller): one photo at a time, fading to the next every
+// `interval` seconds. A click opens all of them in a window. caption: the small text at the bottom left.
+// Every photo is shown whole (never cropped); any space around it is filled with a blurred copy of it.
+// On computers it sits under the Notes widget (see stackWidgets); phones list it under the Vector Portraits widget.
+const PHOTOS_WIDGET = {
+  title: "Photos",
+  caption: "Featured Photo",
+  interval: 5,
+  images: Array.from({ length: 10 }, (_, i) => `assets/photos/${String(i + 1).padStart(2, "0")}.jpg`),
+};
+
+// Notes widget on the desktop (like the macOS Notes widget; not shown on phones). One row per note — a click
+// opens the Notes app on that note. note = the note's title in NOTES below; label = what the row says.
+// It sits under the Vector Portraits widget (see stackWidgets).
+const NOTES_WIDGET = {
+  title: "Notes",
+  items: [
+    { label: "About Me", note: "About" },
+    { label: "Experience", note: "Experience" },
+    { label: "Recognitions", note: "Recognitions" },
+  ],
 };
 
 const NOTES = [
@@ -309,12 +336,16 @@ const NOTES = [
       <p>I'm Ujjwal, a visual designer from New Delhi — currently a Graphic Designer at Snapdeal, with an M.Des in Visual Communication from Delhi Technological University.</p>
       <h3>What I Do</h3>
       <ul><li>Graphic Design</li><li>Interaction Design</li><li>Visual Storytelling</li><li>Typography</li><li>User-Centered Design</li><li>Information Architecture</li><li>Wireframing &amp; Prototyping</li><li>Design Thinking</li><li>User Research</li></ul>
+      <h3>Tools</h3>
+      <ul><li>Adobe Illustrator</li><li>Adobe Photoshop</li><li>Adobe InDesign</li><li>Adobe After Effects</li><li>Adobe Premiere Pro</li><li>Adobe XD</li><li>Figma</li></ul>`,
+  },
+  {
+    title: "Recognitions", date: "5 December 2026 at 10:00 PM", preview: "Typoday 2022, D'source, IFP…",
+    bodyHtml: `
       <h3>Recognitions</h3>
       <p><b>Typoday 2022</b> — Poster Design Competition Winner<br><span class="muted">September 2022</span></p>
       <p><b>D'source DIC-BHU SDGs</b> — Poster Design Challenge Winner<br><span class="muted">January 2024</span></p>
-      <p><b>IFP – Indian Film Festival</b> — Nominated, 50-Hours Design Challenge<br><span class="muted">August 2024</span></p>
-      <h3>Tools</h3>
-      <ul><li>Adobe Illustrator</li><li>Adobe Photoshop</li><li>Adobe InDesign</li><li>Adobe After Effects</li><li>Adobe Premiere Pro</li><li>Adobe XD</li><li>Figma</li></ul>`,
+      <p><b>IFP – Indian Film Festival</b> — Nominated, 50-Hours Design Challenge<br><span class="muted">August 2024</span></p>`,
   },
   { title: "Resume", href: PROFILE.resume },
 ];
@@ -344,6 +375,8 @@ const ICONS = {
   shuffle: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>`,
   folder: `<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h24l8 8h48a6 6 0 0 1 6 6v6H4z" fill="#4aa8ea"/><rect x="4" y="18" width="92" height="58" rx="6" fill="#7cc6f7"/><rect x="4" y="18" width="92" height="4" rx="2" fill="#a9dafb"/></svg>`,
   download: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>`,
+  // Resume (dock): an app-style tile in the site's orange with a CV page on it (photo, name, lines of text)
+  resume: `<svg viewBox="0 0 60 60" aria-hidden="true"><defs><linearGradient id="rs-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb37a"/><stop offset="1" stop-color="#ef7d3c"/></linearGradient></defs><rect width="60" height="60" rx="13" fill="url(#rs-bg)"/><path d="M17 9h20l8 8v32a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z" fill="#fff"/><path d="M37 9v6a2 2 0 0 0 2 2h6z" fill="#f1d3bd"/><circle cx="22.5" cy="20" r="3.6" fill="#e4574c"/><path d="M17.6 28.2c.6-2.6 2.6-4 4.9-4s4.3 1.4 4.9 4z" fill="#e4574c"/><path d="M29.5 18.6h7M29.5 22.6h5" stroke="#3a3a3c" stroke-width="2" stroke-linecap="round"/><path d="M19 33h22M19 37.5h22M19 42h16M19 46.5h19" stroke="#c9c9ce" stroke-width="1.6" stroke-linecap="round"/><rect x=".5" y=".5" width="59" height="59" rx="12.5" fill="none" stroke="#0000001a"/></svg>`,
   notes: `<svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="13" fill="#fff"/><path d="M0 13A13 13 0 0 1 13 0h34a13 13 0 0 1 13 13v6H0z" fill="#f7c843"/><path d="M8 30h44M8 39h44M8 48h44" stroke="#d6d6d6" stroke-width="1.5"/><rect x=".5" y=".5" width="59" height="59" rx="12.5" fill="none" stroke="#0000001a"/></svg>`,
   github: `<svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="13" fill="#181717"/><path transform="translate(12 12) scale(1.5)" fill="#fff" d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>`,
   linkedin: `<svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="13" fill="#0a66c2"/><path fill="#fff" d="M15 24h7v22h-7zM18.5 13a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM26 24h6.7v3h.1c.9-1.8 3.2-3.6 6.6-3.6 7 0 8.3 4.6 8.3 10.6V46h-7V35.4c0-2.5 0-5.8-3.5-5.8s-4.1 2.8-4.1 5.6V46h-7z"/></svg>`,
@@ -498,7 +531,7 @@ function openProject(p) {
       : `<div class="gallery-empty">No images yet — add them to <code>images</code> for “${esc(p.title)}” in script.js.</div>`;
     const content = `<div class="proj">
         <h2>${esc(p.title)}</h2>
-        <p class="proj-desc">${esc(p.description)}</p>
+        ${p.description ? `<p class="proj-desc">${esc(p.description)}</p>` : ""}
         ${folderMeta(p)}
         ${blocks}
       </div>`;
@@ -625,9 +658,16 @@ function openResume() {
 }
 
 // Notes, like Apple Notes: a frosted sidebar with the list of notes, and the open note on the right.
-function openNotes() {
-  const startIdx = Math.max(0, NOTES.findIndex((n) => n.active));
-  openWin("notes", {
+// openNotes("Experience") opens (or switches the open Notes window) to that note.
+function openNotes(title) {
+  const wanted = typeof title === "string" ? NOTES.findIndex((n) => n.title === title && !n.href) : -1;
+  const startIdx = wanted >= 0 ? wanted : Math.max(0, NOTES.findIndex((n) => n.active));
+  if (wins.has("notes")) {
+    const el = openWin("notes", {});
+    if (wanted >= 0) el.showNote?.(wanted);
+    return el;
+  }
+  return openWin("notes", {
     title: "Notes", app: "Notes", width: 780, height: 580, cls: "notes sidebar-win",
     html: `<aside class="win-side notes-list"><p class="side-head">Notes</p>${NOTES.map((n, i) => n.href
         ? `<a class="note-item" href="${esc(n.href)}" target="_blank" rel="noopener"${n.href === PROFILE.resume ? " data-resume" : ""}><strong>${esc(n.title)}</strong><small>PDF <span>Open to view &amp; download</span></small></a>`
@@ -641,6 +681,7 @@ function openNotes() {
         $(".note-view", el).scrollTop = 0;
         document.dispatchEvent(new CustomEvent("note:show", { detail: { title: NOTES[i].title } }));
       };
+      el.showNote = show;
       el.querySelectorAll(".note-item[data-i]").forEach((b) => b.addEventListener("click", () => show(+b.dataset.i)));
       // the Resume note opens the resume in its own window (with Download) instead of a new tab
       el.querySelectorAll("[data-resume]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); openResume(); }));
@@ -808,17 +849,36 @@ function renderWidget() {
   restart();
 
   // Drag it around the desktop like the icons (not on phones); a drag doesn't open a photo.
+  const dragged = widgetDrag(el, ".widget-shuffle");
+
+  // Click to enlarge (a little); click outside or press Esc to shrink back. While it's small, a click on a
+  // photo only enlarges the widget; once it's enlarged, a photo click opens the project on Behance.
+  // The Shuffle button enlarges it too, and shuffles as usual.
+  const setOpen = (on) => el.classList.toggle("expanded", on);
+  el.addEventListener("click", (e) => {
+    if (isMobile() || dragged()) return;
+    if (e.target.closest(".widget-shuffle")) return setOpen(true);
+    if (!el.classList.contains("expanded")) { e.preventDefault(); setOpen(true); }
+  });
+  document.addEventListener("pointerdown", (e) => { if (!el.contains(e.target)) setOpen(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+}
+
+// Drag a desktop widget around (not on phones). `skip`: parts that never start a drag (e.g. a button).
+// Returns dragged(): true only for the click that ends a drag, so that click doesn't also open something.
+function widgetDrag(el, skip) {
+  const wrap = $("#icons");
   let start = null, dragged = false;
   el.addEventListener("pointerdown", (e) => {
-    if (isMobile() || e.button !== 0 || e.target.closest(".widget-shuffle")) return;
+    if (isMobile() || e.button !== 0 || (skip && e.target.closest(skip))) return;
     start = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop, moved: false };
   });
   el.addEventListener("pointermove", (e) => {
     if (!start) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (!start.moved && Math.hypot(dx, dy) < 5) return;
-    // grab the pointer only once it's really a drag, so a plain click still reaches the photo link
-    if (!start.moved) { start.moved = true; el.setPointerCapture(e.pointerId); }
+    // grab the pointer only once it's really a drag, so a plain click still reaches the link / button
+    if (!start.moved) { start.moved = true; el.dataset.moved = ""; el.setPointerCapture(e.pointerId); }
     el.classList.add("dragging");
     el.style.left = Math.max(0, Math.min(wrap.clientWidth - el.offsetWidth, start.left + dx)) + "px";
     el.style.top = Math.max(0, Math.min(wrap.clientHeight - el.offsetHeight, start.top + dy)) + "px";
@@ -828,27 +888,100 @@ function renderWidget() {
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);
   el.addEventListener("click", (e) => { if (dragged) e.preventDefault(); }, true);
+  return () => dragged;
+}
 
-  // Click to enlarge (a little); click outside or press Esc to shrink back. While it's small, a click on a
-  // photo only enlarges the widget; once it's enlarged, a photo click opens the project on Behance.
-  // The Shuffle button enlarges it too, and shuffles as usual.
-  const setOpen = (on) => el.classList.toggle("expanded", on);
+// The Notes widget (desktop only — hidden on phones by CSS): yellow header, then one row per note.
+function renderNotesWidget() {
+  const W = NOTES_WIDGET;
+  const items = (W?.items || []).filter((it) => NOTES.some((n) => n.title === it.note));
+  if (!items.length) return;
+  const el = document.createElement("section");
+  el.className = "notes-widget";
+  el.setAttribute("aria-label", `${W.title} widget`);
+  el.innerHTML = `
+    <button class="nw-head" type="button" aria-label="Open ${esc(W.title)}">${ICONS.sideFolder}<span>${esc(W.title)}</span></button>
+    <div class="nw-list">${items.map((it) => `<button class="nw-row" type="button" data-note="${esc(it.note)}">${esc(it.label)}</button>`).join("")}</div>`;
+  $("#icons").append(el);
+  const dragged = widgetDrag(el);
   el.addEventListener("click", (e) => {
-    if (isMobile() || dragged) return;
-    if (e.target.closest(".widget-shuffle")) return setOpen(true);
-    if (!el.classList.contains("expanded")) { e.preventDefault(); setOpen(true); }
+    const b = e.target.closest("button");
+    if (!b || dragged()) return;
+    if (b.dataset.note) trackEvent("Notes widget clicked", { note: b.dataset.note });
+    openNotes(b.dataset.note);
   });
-  document.addEventListener("pointerdown", (e) => { if (!el.contains(e.target)) setOpen(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+}
+
+// The Photos widget: two stacked slides that cross-fade, so the next one is loaded before it shows.
+// A slide = the whole photo, on a blurred, zoomed-in copy of itself that fills the rest of the widget.
+const photosFolder = () => ({ id: "photos", title: PHOTOS_WIDGET.title, type: "folder", images: PHOTOS_WIDGET.images });
+function renderPhotosWidget() {
+  const W = PHOTOS_WIDGET;
+  if (!W?.images?.length) return;
+  const el = document.createElement("section");
+  el.className = "photos-widget";
+  el.setAttribute("aria-label", `${W.title} widget`);
+  el.innerHTML = `
+    <button class="pw-open" type="button" aria-label="Open ${esc(W.title)}">
+      ${[0, 1].map((n) => `<span class="pw-slide${n ? "" : " show"}"><img class="pw-bg" alt="" draggable="false"${n ? "" : ` src="${esc(W.images[0])}"`}><img class="pw-img" alt="" draggable="false"${n ? "" : ` src="${esc(W.images[0])}"`}></span>`).join("")}
+      <span class="pw-caption">${esc(W.caption || "")}</span>
+    </button>`;
+  $("#icons").append(el);
+
+  const slides = [...el.querySelectorAll(".pw-slide")];
+  let at = 0, front = 0;
+  const next = async () => {
+    if (!document.hidden && W.images.length > 1) {
+      at = (at + 1) % W.images.length;
+      const back = slides[1 - front], pics = [...back.querySelectorAll("img")];
+      pics.forEach((img) => { img.src = W.images[at]; });
+      await Promise.all(pics.map((img) => img.decode().catch(() => {})));
+      back.classList.add("show");
+      slides[front].classList.remove("show");
+      front = 1 - front;
+    }
+    setTimeout(next, (W.interval || 5) * 1000);
+  };
+  setTimeout(next, (W.interval || 5) * 1000);
+
+  const dragged = widgetDrag(el);
+  $(".pw-open", el).addEventListener("click", () => {
+    if (dragged()) return;
+    trackEvent("Photos widget clicked");
+    openProject(photosFolder());
+  });
+}
+
+// Computers: the widgets on the left stack top to bottom — Vector Portraits, Notes, Photos — with even gaps.
+// The Photos widget is as wide as the others and 4:3 tall (the shape of most photos); on a short screen only
+// its height shrinks, down to the old wide strip at the very least.
+// Runs on load, on resize and on Clean Up; a widget the visitor has dragged somewhere stays where they put it.
+function stackWidgets() {
+  const photos = $(".photos-widget");
+  if (isMobile()) { if (photos) photos.style.width = photos.style.height = ""; return; }
+  const wrap = $("#icons"), H = wrap.clientHeight, GAP = 18, BOTTOM = 12;
+  const col = [$(".widget"), $(".notes-widget"), photos].filter(Boolean);
+  let y = (WIDGET.y / 100) * H;
+  for (const el of col) {
+    if (el === photos) {
+      const w = $(".notes-widget")?.offsetWidth || $(".widget")?.offsetWidth || 260;
+      photos.style.width = w + "px";
+      photos.style.height = Math.round(Math.max(w / 2.12, Math.min(w * 3 / 4, H - BOTTOM - y))) + "px";
+    }
+    if (!("moved" in el.dataset)) { el.style.left = WIDGET.x + "%"; el.style.top = Math.round(y) + "px"; }
+    y += el.offsetHeight + GAP;
+  }
 }
 
 /* ---------- Dock ---------- */
 function renderDock() {
   const dock = $("#dock");
-  const item = (inner, label, attrs) => `<${attrs.href ? "a" : "button"} class="dock-item" aria-label="${esc(label)}" ${Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(" ")}>${inner}<span class="dock-tip">${esc(label)}</span></${attrs.href ? "a" : "button"}>`;
+  const item = (inner, label, { cls = "", ...attrs }) => `<${attrs.href ? "a" : "button"} class="dock-item${cls ? " " + cls : ""}" aria-label="${esc(label)}" ${Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(" ")}>${inner}<span class="dock-tip">${esc(label)}</span></${attrs.href ? "a" : "button"}>`;
   dock.innerHTML =
     item(`<span class="dock-avatar"><span class="face"><img src="${esc(PROFILE.avatar)}" alt=""><img class="back" src="${esc(PROFILE.avatar)}" alt=""></span></span>`, "About Me", { "data-win": "about" }) +
-    item(ICONS.notes, "Notes", { "data-win": "notes" }) +
+    item(ICONS.resume, "Resume", { "data-win": "resume" }) +
+    // phones only: there's no Notes widget on phones, so Notes keeps its place in the dock there
+    item(ICONS.notes, "Notes", { "data-win": "notes", cls: "phone-only" }) +
     `<span class="dock-sep" aria-hidden="true"></span>` +
     LINKS.map((l) => item(ICONS[l.icon] || "", l.label, { href: l.url, target: "_blank", rel: "noopener" })).join("") +
     `<span class="dock-sep apps-sep" aria-hidden="true" hidden></span><span class="dock-apps" id="dock-apps"></span>`;
@@ -856,7 +989,7 @@ function renderDock() {
   dock.querySelectorAll(".dock-item[data-win]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.win;
     if (!wins.has(id)) { b.classList.remove("bounce"); void b.offsetWidth; b.classList.add("bounce"); }
-    id === "about" ? openAbout() : openNotes();
+    ({ about: openAbout, resume: openResume, notes: openNotes })[id]?.();
   }));
 
   // clicking an open project's dock icon brings its window back to the front (and un-minimises it)
@@ -868,12 +1001,16 @@ function renderDock() {
     updateState();
   });
   syncDockApps();
+  // phone ↔ desktop (e.g. resizing the window): the phone-only Notes icon comes or goes, so recount
+  matchMedia("(max-width: 700px)").addEventListener("change", syncDockApps);
 }
 
-/* Like running apps on a Mac: while a project (or the resume) is open, its icon sits in the dock
-   after a divider, with a dot under it. It pops in when the window opens and shrinks away when it closes. */
+/* Like running apps on a Mac: while a project (or Notes / the Contact card) is open, its icon sits in the dock
+   after a divider, with a dot under it. It pops in when the window opens and shrinks away when it closes.
+   Windows that already have their own icon in the dock (About Me, Resume; Notes on phones) just get the dot. */
 function dockAppFor(id) {
-  if (id === "resume") return { label: "Resume", icon: `<span class="dock-app doc"><img src="${esc(PROFILE.resumePreview)}" alt=""></span>` };
+  if (id === "notes") return { label: "Notes", icon: `<span class="dock-app bare">${ICONS.notes}</span>` };
+  if (id === "p:photos") return { label: PHOTOS_WIDGET.title, icon: `<span class="dock-app"><img src="${esc(PHOTOS_WIDGET.images[0])}" alt=""></span>` };
   if (id === "contact") return { label: "Contact", icon: `<span class="dock-app"><img src="${esc(PROFILE.avatar)}" alt=""></span>` };
   const p = PROJECTS.find((q) => `p:${q.id}` === id);
   if (!p) return null;
@@ -898,10 +1035,11 @@ function dockAnimate(el, dir, done) {
 function syncDockApps() {
   const box = $("#dock-apps"), sep = $(".apps-sep");
   if (!box) return;
+  const fixed = (id) => [...document.querySelectorAll(".dock-item[data-win]")].some((d) => d.dataset.win === id && d.getClientRects().length);
   const shown = new Map([...box.querySelectorAll(".dock-item:not(.leaving)")].map((b) => [b.dataset.app, b]));
-  shown.forEach((b, id) => { if (!wins.has(id)) dockAnimate(b, "leaving", () => b.remove()); });
+  shown.forEach((b, id) => { if (!wins.has(id) || fixed(id)) dockAnimate(b, "leaving", () => b.remove()); });
   wins.forEach((_, id) => {
-    if (shown.has(id)) return;
+    if (shown.has(id) || fixed(id)) return;
     const app = dockAppFor(id);
     if (!app) return;
     const b = document.createElement("button");
@@ -920,7 +1058,7 @@ function syncDockApps() {
   }
   // icon count, so the dock can shrink its icons if it would get wider than the screen
   const dock = $("#dock");
-  dock.style.setProperty("--n", dock.querySelectorAll(".dock-item:not(.leaving)").length);
+  dock.style.setProperty("--n", [...dock.querySelectorAll(".dock-item:not(.leaving)")].filter((d) => d.getClientRects().length).length);
   dock.style.setProperty("--seps", dock.querySelectorAll(".dock-sep:not([hidden]):not(.leaving)").length);
 }
 
@@ -1023,7 +1161,7 @@ function renderMenubar() {
 
   // right-click on the desktop or an icon (not inside windows, so images can still be saved)
   desktop.addEventListener("contextmenu", (e) => {
-    if (isMobile() || e.target.closest(".win, .widget")) return;
+    if (isMobile() || e.target.closest(".win, .widget, .notes-widget, .photos-widget")) return;
     e.preventDefault();
     const icon = e.target.closest(".icon");
     const p = icon && PROJECTS[+icon.dataset.i];
@@ -1119,10 +1257,11 @@ function closeMenu() {
 
 // "Clean Up": slide the desktop icons and the widget back to their starting places.
 function cleanUp() {
-  const icons = [...document.querySelectorAll("#icons .icon")], widget = $(".widget");
-  [...icons, widget].filter(Boolean).forEach((el) => el.classList.add("tidying"));
+  const icons = [...document.querySelectorAll("#icons .icon")], widget = $(".widget"), notesWidget = $(".notes-widget"), photosWidget = $(".photos-widget");
+  [...icons, widget, notesWidget, photosWidget].filter(Boolean).forEach((el) => el.classList.add("tidying"));
   icons.forEach((el) => { const p = PROJECTS[+el.dataset.i]; el.style.left = p.x + "%"; el.style.top = p.y + "%"; });
-  if (widget) { widget.style.left = WIDGET.x + "%"; widget.style.top = WIDGET.y + "%"; }
+  [widget, notesWidget, photosWidget].forEach((el) => el && delete el.dataset.moved);
+  stackWidgets();
   setTimeout(() => document.querySelectorAll(".tidying").forEach((el) => el.classList.remove("tidying")), 650);
 }
 
@@ -1750,5 +1889,11 @@ initAnalytics();
 initNotifications();
 renderIcons();
 renderWidget();
+renderNotesWidget();
+renderPhotosWidget();
+stackWidgets();
+let stackFrame;
+addEventListener("resize", () => { cancelAnimationFrame(stackFrame); stackFrame = requestAnimationFrame(stackWidgets); });
+document.fonts?.ready.then(stackWidgets);
 renderDock();
 liveWallpaper();
