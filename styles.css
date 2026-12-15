@@ -685,7 +685,7 @@ button { font: inherit; }
   .win-tools .mac-btn { padding: 0 10px; }
   .meta { grid-template-columns: 1fr; }
   .notes-widget { display: none; }
-  .photos-widget { position: static; grid-column: 1 / -1; order: 2; width: 100%; max-width: 340px; justify-self: center; touch-action: auto; margin-top: 4px; }
+  .photos-widget { display: none; }   /* the Photos widget is for computers only */
   .dock-item.phone-only { display: block; }
   .widget, .widget.expanded { position: static; grid-column: 1 / -1; width: 100%; max-width: 340px; justify-self: center; touch-action: auto; margin-bottom: 6px; }
   /* phone widget: title + Shuffle on top, then one straight row of 3 portraits (the 4th is hidden) */

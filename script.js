@@ -275,7 +275,7 @@ const WIDGET = {
 // Photos widget (like the macOS Photos widget, a bit taller): one photo at a time, fading to the next every
 // `interval` seconds. A click opens all of them in a window. caption: the small text at the bottom left.
 // Every photo is shown whole (never cropped); any space around it is filled with a blurred copy of it.
-// On computers it sits under the Notes widget (see stackWidgets); phones list it under the Vector Portraits widget.
+// Computers only (hidden on phones): it sits under the Notes widget (see stackWidgets).
 const PHOTOS_WIDGET = {
   title: "Photos",
   caption: "Featured Photo",
@@ -375,7 +375,7 @@ const ICONS = {
   shuffle: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>`,
   folder: `<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h24l8 8h48a6 6 0 0 1 6 6v6H4z" fill="#4aa8ea"/><rect x="4" y="18" width="92" height="58" rx="6" fill="#7cc6f7"/><rect x="4" y="18" width="92" height="4" rx="2" fill="#a9dafb"/></svg>`,
   download: `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>`,
-  // Resume (dock): an app-style tile in the site's orange with a CV page on it (photo, name, lines of text)
+  // Resume (shown in the dock while the Resume is open): an app-style tile in the site's orange with a CV page on it (photo, name, lines of text)
   resume: `<svg viewBox="0 0 60 60" aria-hidden="true"><defs><linearGradient id="rs-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb37a"/><stop offset="1" stop-color="#ef7d3c"/></linearGradient></defs><rect width="60" height="60" rx="13" fill="url(#rs-bg)"/><path d="M17 9h20l8 8v32a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z" fill="#fff"/><path d="M37 9v6a2 2 0 0 0 2 2h6z" fill="#f1d3bd"/><circle cx="22.5" cy="20" r="3.6" fill="#e4574c"/><path d="M17.6 28.2c.6-2.6 2.6-4 4.9-4s4.3 1.4 4.9 4z" fill="#e4574c"/><path d="M29.5 18.6h7M29.5 22.6h5" stroke="#3a3a3c" stroke-width="2" stroke-linecap="round"/><path d="M19 33h22M19 37.5h22M19 42h16M19 46.5h19" stroke="#c9c9ce" stroke-width="1.6" stroke-linecap="round"/><rect x=".5" y=".5" width="59" height="59" rx="12.5" fill="none" stroke="#0000001a"/></svg>`,
   notes: `<svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="13" fill="#fff"/><path d="M0 13A13 13 0 0 1 13 0h34a13 13 0 0 1 13 13v6H0z" fill="#f7c843"/><path d="M8 30h44M8 39h44M8 48h44" stroke="#d6d6d6" stroke-width="1.5"/><rect x=".5" y=".5" width="59" height="59" rx="12.5" fill="none" stroke="#0000001a"/></svg>`,
   github: `<svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="13" fill="#181717"/><path transform="translate(12 12) scale(1.5)" fill="#fff" d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>`,
@@ -931,7 +931,7 @@ function renderPhotosWidget() {
   const slides = [...el.querySelectorAll(".pw-slide")];
   let at = 0, front = 0;
   const next = async () => {
-    if (!document.hidden && W.images.length > 1) {
+    if (!document.hidden && el.getClientRects().length && W.images.length > 1) {
       at = (at + 1) % W.images.length;
       const back = slides[1 - front], pics = [...back.querySelectorAll("img")];
       pics.forEach((img) => { img.src = W.images[at]; });
@@ -979,7 +979,6 @@ function renderDock() {
   const item = (inner, label, { cls = "", ...attrs }) => `<${attrs.href ? "a" : "button"} class="dock-item${cls ? " " + cls : ""}" aria-label="${esc(label)}" ${Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(" ")}>${inner}<span class="dock-tip">${esc(label)}</span></${attrs.href ? "a" : "button"}>`;
   dock.innerHTML =
     item(`<span class="dock-avatar"><span class="face"><img src="${esc(PROFILE.avatar)}" alt=""><img class="back" src="${esc(PROFILE.avatar)}" alt=""></span></span>`, "About Me", { "data-win": "about" }) +
-    item(ICONS.resume, "Resume", { "data-win": "resume" }) +
     // phones only: there's no Notes widget on phones, so Notes keeps its place in the dock there
     item(ICONS.notes, "Notes", { "data-win": "notes", cls: "phone-only" }) +
     `<span class="dock-sep" aria-hidden="true"></span>` +
@@ -989,7 +988,7 @@ function renderDock() {
   dock.querySelectorAll(".dock-item[data-win]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.win;
     if (!wins.has(id)) { b.classList.remove("bounce"); void b.offsetWidth; b.classList.add("bounce"); }
-    ({ about: openAbout, resume: openResume, notes: openNotes })[id]?.();
+    ({ about: openAbout, notes: openNotes })[id]?.();
   }));
 
   // clicking an open project's dock icon brings its window back to the front (and un-minimises it)
@@ -1007,8 +1006,9 @@ function renderDock() {
 
 /* Like running apps on a Mac: while a project (or Notes / the Contact card) is open, its icon sits in the dock
    after a divider, with a dot under it. It pops in when the window opens and shrinks away when it closes.
-   Windows that already have their own icon in the dock (About Me, Resume; Notes on phones) just get the dot. */
+   Windows that already have their own icon in the dock (About Me; Notes on phones) just get the dot. */
 function dockAppFor(id) {
+  if (id === "resume") return { label: "Resume", icon: `<span class="dock-app bare">${ICONS.resume}</span>` };
   if (id === "notes") return { label: "Notes", icon: `<span class="dock-app bare">${ICONS.notes}</span>` };
   if (id === "p:photos") return { label: PHOTOS_WIDGET.title, icon: `<span class="dock-app"><img src="${esc(PHOTOS_WIDGET.images[0])}" alt=""></span>` };
   if (id === "contact") return { label: "Contact", icon: `<span class="dock-app"><img src="${esc(PROFILE.avatar)}" alt=""></span>` };
