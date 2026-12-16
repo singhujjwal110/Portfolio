@@ -1,0 +1,9 @@
+{
+  "name": "portfolio",
+  "private": true,
+  "type": "module",
+  "description": "Ujjwal Singh's portfolio. A static site; the only server code is api/paintings.js (the painting gallery).",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}

@@ -319,6 +319,18 @@ const PHOTOS_WIDGET = {
   images: Array.from({ length: 10 }, (_, i) => `assets/photos/${String(i + 1).padStart(2, "0")}.jpg`),
 };
 
+// Paint the desktop (computers only): press and drag on an empty part of the desktop to paint — never on the
+// portrait, icons, widgets, windows or dock (paint goes behind them). A plain click still changes the portrait's clothes.
+// The paint can (bottom left) opens a colour wheel; the brush opens the brush type, the size and Undo / Redo.
+//   opacity: the most opaque the paint can ever be (0.5 = 50%)
+//   color, brush, size: what it starts with. brush: "spray" | "rectangle" | "round" | "marker"
+//   collect: also send each visitor's painting to your private gallery (/paintings/; needs the Vercel Blob store —
+//            see api/paintings.js). notice: the line under both paint panels that tells visitors.
+const PAINT = {
+  show: true, opacity: 0.5, color: "#e5392b", brush: "round", size: 18, minSize: 2, maxSize: 80,
+  collect: true, notice: "Paintings left on this desktop are shared with {name}.",
+};
+
 // Notes widget on the desktop (like the macOS Notes widget; not shown on phones). One row per note — a click
 // opens the Notes app on that note. note = the note's title in NOTES below; label = what the row says.
 // It sits under the Vector Portraits widget (see stackWidgets).
@@ -580,7 +592,6 @@ function openProject(p) {
     const total = sets.reduce((n, s) => n + s.images.length, 0);
     const side = (i, icon, label, count) => `<button class="side-item${i === "all" ? " active" : ""}" data-show="${i}">${icon}<span>${esc(label)}</span><small>${count}</small></button>`;
     return openWin(`p:${p.id}`, {
-      full: true,
       title: p.title, app: p.name || p.title,
       cls: named ? "finder sidebar-win" : "",
       html: named
@@ -608,7 +619,6 @@ function openProject(p) {
       : media(s, p.title))).join("")
     : `<div class="gallery-empty">No images yet — add them to <code>images</code> for “${esc(p.title)}” in script.js.</div>`;
   openWin(`p:${p.id}`, {
-    full: true,
     title: p.title, app: p.name || p.title,
     html: `<article class="proj">
       <h2>${esc(p.title)}</h2>
@@ -1218,7 +1228,8 @@ function renderMenubar() {
     }
     showMenu(p
       ? [{ label: "Open", run: () => openProject(p) }, ...(p.link ? [{ label: "View on Behance", href: p.link, key: "↗" }] : [])]
-      : [{ label: `About ${PROFILE.name}`, run: openAbout }, { label: "Resume…", run: openResume }, { label: "Notes", run: openNotes }, "-", { label: "Clean Up", run: cleanUp }],
+      : [{ label: `About ${PROFILE.name}`, run: openAbout }, { label: "Resume…", run: openResume }, { label: "Notes", run: openNotes }, "-",
+         ...(PAINT?.show ? [{ label: "Save Desktop as Image", run: () => saveDesktopImage() }] : []), { label: "Clean Up", run: cleanUp }],
       e.clientX, e.clientY);
   });
 
@@ -1663,6 +1674,7 @@ const NOTICE = {
   welcome: () => ({ id: "welcome", ...copyFor("welcome") }),
   welcomeBack: () => ({ id: "welcome-back", ...copyFor("welcomeBack") }),
   lateNight: () => ({ id: "late-night", ...copyFor("lateNight") }),
+  painted: () => ({ id: "painted", instant: true, ...copyFor("painted") }),
   rate: (p) => {
     const c = copyFor("rate", { project: projectName(p) });
     return { id: "rate", ...c, valid: stillOpen(`p:${p.id}`), actions: [
@@ -1859,9 +1871,9 @@ function wallpaperSwitcher() {
   let at = 0, busy = false, closing = false;
   addEventListener("load", () => setTimeout(() => preload(1), 1500));
   // capture on window runs before the menus' own close-on-pointerdown, so this still sees them open
-  addEventListener("pointerdown", () => { closing = !!openMenu || !!$(".widget.expanded"); }, true);
+  addEventListener("pointerdown", () => { closing = !!openMenu || !!$(".widget.expanded") || !!$(".paint-pop:not([hidden])"); }, true);
   desktop.addEventListener("click", async (e) => {
-    if (isMobile() || busy || closing || e.target.closest(".icon, .widget, .notes-widget, .photos-widget, .win")) return;
+    if (isMobile() || busy || closing || paintState.drew || e.target.closest(".icon, .widget, .notes-widget, .photos-widget, .win")) return;
     busy = true;
     at = (at + 1) % WALLPAPERS.length;
     const w = WALLPAPERS[at], old = fig.querySelector("img"), next = imageFor(w);
@@ -1872,6 +1884,420 @@ function wallpaperSwitcher() {
     preload(at + 1);
     busy = false;
   });
+}
+
+/* ---------- Paint the desktop (settings: PAINT at the top) ---------- */
+// The paint goes on a canvas inside the wallpaper layer, behind the portrait and below the icons, widgets, windows
+// and dock — so none of those can be painted on — and it drifts with the wallpaper. A stroke can't start on the
+// portrait either: its mask PNG tells which pixels are the portrait (the empty space around it can be painted).
+// The canvas is shown at PAINT.opacity, so no paint is ever more opaque than that, however many coats.
+// A stroke only starts once the mouse has moved a few pixels, so a plain click still changes the clothes.
+const paintState = { drew: false };       // true after a press that dragged or painted (wallpaperSwitcher then ignores the click)
+const BRUSHES = [
+  { id: "spray", label: "Spray", icon: `<svg viewBox="0 0 24 24" aria-hidden="true">${[[12,12,1.6],[8,9,1.1],[15,8,1],[16,14,1.2],[9,15,1],[12,6,.8],[5,12,.8],[19,11,.8],[12,18,.9],[7,6,.6],[17,18,.7],[6,17,.6],[18,5,.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</svg>` },
+  { id: "rectangle", label: "Rectangle", icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8.5" width="16" height="7" rx="1"/></svg>` },
+  { id: "round", label: "Round", icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>` },
+  { id: "marker", label: "Marker", icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="12" r="6" opacity=".55"/><circle cx="14.5" cy="12" r="6" opacity=".55"/></svg>` },
+];
+const PAINT_ICONS = {
+  can: `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs>
+      <linearGradient id="pk-tin" x1="0" x2="1"><stop offset="0" stop-color="#c3c7ce"/><stop offset=".3" stop-color="#fff"/><stop offset=".62" stop-color="#f1f2f4"/><stop offset="1" stop-color="#b4b8c0"/></linearGradient>
+      <linearGradient id="pk-rim" x1="0" x2="1"><stop offset="0" stop-color="#9ea3ab"/><stop offset=".4" stop-color="#eef0f2"/><stop offset="1" stop-color="#8f949c"/></linearGradient>
+    </defs>
+    <path d="M10.5 30C6 30 4.5 22 10 18" fill="none" stroke="#9ea3ab" stroke-width="2" stroke-linecap="round"/>
+    <path d="M51.5 30c4.5 0 6-8 .5-12" fill="none" stroke="#9ea3ab" stroke-width="2" stroke-linecap="round"/>
+    <path d="M11 16h40v40.5c0 2.2-9 3.5-20 3.5s-20-1.3-20-3.5z" fill="url(#pk-tin)"/>
+    <path d="M11 55.5c0 2.2 9 3.5 20 3.5s20-1.3 20-3.5V57c0 2.2-9 3.5-20 3.5S11 59.2 11 57z" fill="#a9aeb6"/>
+    <ellipse cx="31" cy="16" rx="20" ry="4.6" fill="url(#pk-rim)"/>
+    <ellipse cx="31" cy="16" rx="17.4" ry="3.3" class="pk-paint" style="filter: brightness(.72)"/>
+    <path class="pk-paint" d="M11.2 17.4c5 2.6 14 3.3 19.8 3.3s14.8-.7 19.8-3.3v5.4c0 1.4-1.2 2-2.1.9-.8-1-2.1-.6-2.1.8v3.2a1.6 1.6 0 0 1-3.2 0v-2.3c0-1.2-1.5-1.5-2.1-.4-.7 1.2-2.4 1.1-2.8-.2-.3-1-1.8-1-1.9.2v19.6a2 2 0 0 1-4 0V24.2c0-1.1-1.5-1.4-2-.3-.6 1.2-2.3 1.2-2.7 0-.3-.9-1.7-.9-1.8.2v12.2a1.9 1.9 0 0 1-3.8 0v-10c0-1-1.3-1.2-1.8-.4-.6.9-2 .6-2-.5z"/>
+    <path d="M32.6 26v15M21.5 27.5v6" stroke="#fff" stroke-opacity=".55" stroke-width=".9" stroke-linecap="round"/>
+  </svg>`,
+  brush: `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs>
+      <linearGradient id="pk-wood" x1="0" x2="1"><stop offset="0" stop-color="#d9a24f"/><stop offset=".45" stop-color="#f3d08f"/><stop offset="1" stop-color="#c98d3a"/></linearGradient>
+      <linearGradient id="pk-steel" x1="0" x2="1"><stop offset="0" stop-color="#7d828a"/><stop offset=".45" stop-color="#e3e6ea"/><stop offset="1" stop-color="#6f747c"/></linearGradient>
+      <linearGradient id="pk-hair" x1="0" x2="1"><stop offset="0" stop-color="#d6c08f"/><stop offset=".5" stop-color="#f1e3c0"/><stop offset="1" stop-color="#c9b17d"/></linearGradient>
+    </defs>
+    <g transform="rotate(28 32 32)">
+      <path d="M32 2c3.4 6.5 5.4 15.5 5.4 24.5V34H26.6v-7.5C26.6 17.5 28.6 8.5 32 2z" fill="url(#pk-wood)"/>
+      <rect x="24.5" y="33.5" width="15" height="10" rx="1.6" fill="url(#pk-steel)"/>
+      <path d="M24.5 37.2h15M24.5 40h15" stroke="#5f646b" stroke-opacity=".5" stroke-width=".7"/>
+      <path d="M24.8 43.5h14.4l1.4 13.2c.1 1.6-1 2.8-2.6 2.8H26c-1.6 0-2.7-1.2-2.6-2.8z" fill="url(#pk-hair)"/>
+      <path class="pk-paint" d="M23.9 52.5h16.2l.5 4.2c.1 1.6-1 2.8-2.6 2.8H26c-1.6 0-2.7-1.2-2.6-2.8z"/>
+      <path d="M28 45v8M32 45v8.5M36 45v8" stroke="#a8925f" stroke-opacity=".6" stroke-width=".6"/>
+    </g>
+  </svg>`,
+};
+
+function paintDesktop() {
+  const P = PAINT, wp = $("#wallpaper"), icons = $("#icons");
+  if (!P?.show || !wp) return;
+  const st = { color: P.color, brush: P.brush, size: P.size };
+  let syncHistory = () => {};               // set once the Undo / Redo buttons exist
+
+  // two canvases: the painting, and the marker stroke being drawn (shown lighter, added to the painting at the end)
+  const canvas = document.createElement("canvas"), live = document.createElement("canvas");
+  canvas.className = "paint-canvas";
+  live.className = "paint-canvas";
+  canvas.style.opacity = P.opacity;
+  live.style.opacity = P.opacity * PaintEngine.MARKER_ALPHA;
+  wp.prepend(canvas, live);                // before the figure, so the portrait covers the paint
+  const ctx = canvas.getContext("2d"), lctx = live.getContext("2d");
+  let dpr = 0;
+
+  // Every stroke is kept as a small record (brush, colour, size, points; spray also a random seed), so Undo can
+  // redraw the painting without it and Redo can draw it again. Sizes and points are in canvas pixels.
+  const strokes = [], undone = [];
+  let cur = null, spot = null, sprayTimer = 0;
+  const { puff, seg, settle, replay, along, seeded } = PaintEngine.painter(ctx, lctx, () => dpr);   // paint-engine.js
+  const redraw = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); strokes.forEach(replay); };
+
+  const begin = (p) => {
+    cur = { brush: st.brush, color: st.color, size: st.size * dpr, seed: (Math.random() * 2 ** 32) >>> 0, pts: [p], last: p };
+    if (cur.brush === "spray") {
+      cur.rand = seeded(cur.seed); puff(cur, p); spot = p;
+      sprayTimer = setInterval(() => { cur.pts.push(spot); puff(cur, spot); }, 35);   // keeps spraying while held still
+    } else seg(cur, p, p);
+  };
+  const extend = (p) => {
+    if (cur.brush === "spray") along(cur.last, p, Math.max(2, cur.size / 4), (q) => { cur.pts.push(q); puff(cur, q); });
+    else { seg(cur, cur.pts[cur.pts.length - 1], p); cur.pts.push(p); }
+    cur.last = spot = p;
+  };
+  let tracked = false;
+  const finish = () => {
+    clearInterval(sprayTimer);
+    settle(cur);
+    delete cur.rand; delete cur.last;
+    strokes.push(cur);
+    undone.length = 0;                       // a new stroke ends the Redo trail
+    if (!tracked) {
+      tracked = true;
+      trackEvent("Painted on the desktop", { brush: cur.brush });
+      if (P.collect) setTimeout(() => notify(NOTICE.painted()), 1200);   // tells them it's shared (once per visit)
+    }
+    cur = null;
+    syncHistory();
+    save();
+  };
+  const undo = () => { if (!strokes.length) return; undone.push(strokes.pop()); redraw(); syncHistory(); save(); };
+  const redo = () => { if (!undone.length) return; const s = undone.pop(); strokes.push(s); replay(s); syncHistory(); save(); };
+
+  // The painting is kept in the visitor's browser (localStorage), so it's still there when they come back — as the
+  // strokes, so Undo still works and it's redrawn sharp at any screen size. Saved a moment after each change and
+  // when the page is left.
+  const KEY = "desktop-painting";
+  let saveTimer = 0;
+  const write = () => {
+    clearTimeout(saveTimer);
+    try {
+      if (!strokes.length) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, JSON.stringify(PaintEngine.encode(strokes, canvas.width, canvas.height, dpr)));
+    } catch {}                               // storage full or blocked (private mode): the painting just isn't kept
+  };
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(write, 400); queueSend(); };
+  const restore = () => {
+    try {
+      strokes.push(...PaintEngine.decode(JSON.parse(localStorage.getItem(KEY) || "null"), canvas.width, canvas.height, dpr));
+      redraw();
+      syncHistory();
+    } catch {}
+  };
+
+  // Collection (PAINT.collect): the painting is also sent to the private gallery (api/paintings.js → /paintings/),
+  // a few seconds after the last change and when the page is left. Each browser has its own random id, so a
+  // visitor's painting is updated, not duplicated, and undoing everything removes it. Nothing else is sent
+  // (no name, no IP address) — just the strokes, the screen size and which portrait was showing.
+  // Not on localhost / ?dev. The panels and a notification tell visitors (see PAINT.collect).
+  const ID_KEY = "painting-id", ENDPOINT = "/api/paintings", BEACON_MAX = 60000;
+  let sendTimer = 0, unsent = false, fallbackId = "";
+  const visitorId = () => {
+    const make = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    try {
+      let id = localStorage.getItem(ID_KEY);
+      if (!id) { id = make(); localStorage.setItem(ID_KEY, id); }
+      return id;
+    } catch { return (fallbackId ||= make()); }
+  };
+  const sitePath = (u) => { try { return new URL(u, location.href).pathname.replace(/^\//, ""); } catch { return ""; } };
+  const payload = () => {
+    const img = $("#figure img");
+    return JSON.stringify({
+      id: visitorId(), vw: innerWidth, vh: innerHeight, opacity: P.opacity,
+      wallpaper: img ? { image: sitePath(img.getAttribute("src")), mask: sitePath(maskUrl(img)) } : null,
+      ...PaintEngine.encode(strokes, canvas.width, canvas.height, dpr),
+    });
+  };
+  const send = (leaving) => {
+    clearTimeout(sendTimer);
+    if (!unsent || !P.collect || DEV) return;
+    unsent = false;
+    const body = payload();
+    if (leaving && navigator.sendBeacon && body.length < BEACON_MAX && navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
+    fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < BEACON_MAX })
+      .then((r) => { if (!r.ok) unsent = true; }).catch(() => { unsent = true; });
+  };
+  function queueSend() { unsent = true; clearTimeout(sendTimer); sendTimer = setTimeout(() => send(false), 4000); }
+  addEventListener("pagehide", () => { write(); send(true); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { write(); send(true); } });
+
+  // size the canvases to the wallpaper; on resize the painting keeps its place on the portrait (centred across,
+  // on the bottom) and is redrawn sharp from the strokes
+  const fit = () => {
+    const r = Math.min(devicePixelRatio || 1, 2), W = Math.round(wp.clientWidth * r), H = Math.round(wp.clientHeight * r);
+    if (!W || !H || (canvas.width === W && canvas.height === H)) return;
+    if (dpr) {
+      const k = r / dpr, dx = (W - canvas.width * k) / 2, dy = H - canvas.height * k;
+      for (const s of [...strokes, ...undone]) { s.size *= k; s.pts = s.pts.map((p) => ({ x: p.x * k + dx, y: p.y * k + dy })); }
+    }
+    canvas.width = live.width = W; canvas.height = live.height = H; dpr = r;
+    redraw();
+  };
+  fit();
+  addEventListener("resize", () => { if (!cur) fit(); });
+
+  // only an empty part of the desktop can be painted: the desktop itself, the icons layer, the wallpaper — and not
+  // the portrait. The portrait's current mask (alpha) is read once per wallpaper to tell its pixels from the space around it.
+  const fig = $("#figure"), masks = new Map();
+  function maskUrl(img) { return (img.style.maskImage || img.style.webkitMaskImage || "").match(/url\(["']?(.*?)["']?\)/)?.[1] || ""; }
+  let lastMask = null;                       // the portraits line up exactly, so any loaded mask will do meanwhile
+  const maskOf = (img) => {
+    const url = maskUrl(img);
+    if (!url) return null;
+    if (!masks.has(url)) {
+      masks.set(url, null);
+      const m = new Image();
+      m.onload = () => {
+        const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
+        c.width = m.naturalWidth; c.height = m.naturalHeight; x.drawImage(m, 0, 0);
+        masks.set(url, lastMask = { w: c.width, h: c.height, a: x.getImageData(0, 0, c.width, c.height).data });
+      };
+      m.src = url;
+    }
+    return masks.get(url);
+  };
+  const onPortrait = (x, y) => {
+    const img = fig?.querySelector("img");
+    if (!img) return false;
+    const b = img.getBoundingClientRect();
+    if (x < b.left || x >= b.right || y < b.top || y >= b.bottom) return false;
+    const m = maskOf(img) || lastMask;
+    if (!m) return true;                     // no mask loaded yet: the whole picture counts as the portrait
+    const mx = Math.floor((x - b.left) / b.width * m.w), my = Math.floor((y - b.top) / b.height * m.h);
+    return m.a[(my * m.w + mx) * 4 + 3] > 40;
+  };
+  const paintable = (e) => (e.target === desktop || e.target === icons || wp.contains(e.target)) && !onPortrait(e.clientX, e.clientY);
+  if (fig?.querySelector("img")) maskOf(fig.querySelector("img"));   // load the first mask now, so it's ready for the first stroke
+  const at = (x, y) => { const b = canvas.getBoundingClientRect(); return { x: (x - b.left) * canvas.width / b.width, y: (y - b.top) * canvas.height / b.height }; };
+
+  // the brush outline that follows the mouse over the paintable desktop
+  const ring = document.createElement("div");
+  ring.className = "paint-ring";
+  ring.hidden = true;
+  document.body.append(ring);
+  const sizeRing = () => {
+    ring.style.width = st.size + "px";
+    ring.style.height = (st.brush === "rectangle" ? Math.max(2, st.size * 0.3) : st.size) + "px";
+    ring.classList.toggle("square", st.brush === "rectangle");
+  };
+  sizeRing();
+
+  // pointer: press on the desktop, then a stroke starts once it has moved 4px
+  let stroke = null, blocked = false, press = null;
+  addEventListener("pointerdown", () => { blocked = !!openMenu || !!$(".widget.expanded"); }, true);
+  desktop.addEventListener("pointerdown", (e) => {
+    paintState.drew = false;
+    press = { x: e.clientX, y: e.clientY };
+    if (isMobile() || blocked || e.button !== 0 || !paintable(e)) return;
+    stroke = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false };
+  });
+  addEventListener("pointermove", (e) => {
+    const over = !isMobile() && e.pointerType !== "touch" && (stroke?.on || paintable(e));
+    ring.hidden = !over;
+    desktop.classList.toggle("painting", !!over);
+    if (over) ring.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 4) paintState.drew = true;   // a drag, not a click
+    if (!stroke || e.pointerId !== stroke.id) return;
+    if (!stroke.on) {
+      if (Math.hypot(e.clientX - stroke.x, e.clientY - stroke.y) < 4) return;
+      stroke.on = paintState.drew = true;
+      try { desktop.setPointerCapture(e.pointerId); } catch {}
+      fit();
+      begin(at(stroke.x, stroke.y));
+    }
+    const evs = e.getCoalescedEvents?.() || [];
+    for (const ev of evs.length ? evs : [e]) extend(at(ev.clientX, ev.clientY));
+  });
+  const end = (e) => {
+    press = null;
+    if (!stroke || e.pointerId !== stroke.id) return;
+    if (stroke.on) finish();
+    stroke = null;
+  };
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
+  document.addEventListener("mouseleave", () => { ring.hidden = true; });
+
+  // the paint can + brush, bottom left, each opening a small panel above it
+  const note = P.collect ? `<p class="pk-note">${esc(P.notice.replace("{name}", PROFILE.name.split(" ")[0]))}</p>` : "";
+  const kit = document.createElement("div");
+  kit.className = "paint-kit";
+  kit.innerHTML = `
+    <button class="pk-btn" type="button" data-pop="color" aria-label="Paint colour" aria-expanded="false" title="Paint colour">${PAINT_ICONS.can}</button>
+    <button class="pk-btn" type="button" data-pop="brush" aria-label="Brush" aria-expanded="false" title="Brush">${PAINT_ICONS.brush}</button>
+    <div class="paint-pop" data-for="color" role="dialog" aria-label="Paint colour" hidden>
+      <div class="pk-wheel-wrap"><canvas class="pk-wheel" width="320" height="320" aria-label="Colour wheel"></canvas><span class="pk-dot"></span></div>
+      <label class="pk-label">Brightness<input class="pk-light" type="range" min="0" max="100" step="1"></label>
+      <div class="pk-now"><span class="pk-chip"></span><span class="pk-hex"></span></div>
+      ${note}
+    </div>
+    <div class="paint-pop" data-for="brush" role="dialog" aria-label="Brush" hidden>
+      <p class="pk-label">Brush</p>
+      <div class="pk-types">${BRUSHES.map((b) => `<button type="button" data-brush="${b.id}" aria-pressed="false">${b.icon}<span>${b.label}</span></button>`).join("")}</div>
+      <label class="pk-label">Size <output class="pk-size-out"></output><input class="pk-size" type="range" min="${P.minSize}" max="${P.maxSize}" step="1"></label>
+      <div class="pk-history">
+        <button class="pk-hist" type="button" data-hist="undo" disabled title="Undo (⌘Z)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3 2.5 6l3 3M2.8 6H10a3.5 3.5 0 0 1 0 7H7"/></svg>Undo</button>
+        <button class="pk-hist" type="button" data-hist="redo" disabled title="Redo (⇧⌘Z)">Redo<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3l3 3-3 3M13.2 6H6a3.5 3.5 0 0 0 0 7h3"/></svg></button>
+      </div>
+      <button class="pk-save" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.8 7.3 8 10.5l3.2-3.2M3 12.5v1h10v-1"/></svg><span>Save as image</span></button>
+      ${note}
+    </div>`;
+  document.body.append(kit);
+
+  const pops = [...kit.querySelectorAll(".paint-pop")], btns = [...kit.querySelectorAll(".pk-btn")];
+  const show = (which) => {
+    pops.forEach((p) => { p.hidden = p.dataset.for !== which; });
+    btns.forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.pop === which)));
+  };
+  btns.forEach((b) => b.addEventListener("click", () => {
+    const open = b.getAttribute("aria-expanded") === "true";
+    show(open ? null : b.dataset.pop);
+    if (!open) { if (b.dataset.pop === "color") drawWheel(); trackEvent("Paint panel opened", { panel: b.dataset.pop }); }
+  }));
+  addEventListener("pointerdown", (e) => { if (!kit.contains(e.target)) show(null); }, true);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && pops.some((p) => !p.hidden)) show(null); });
+
+  // colour: a hue/saturation wheel + brightness (HSV)
+  const hsv2hex = (h, s, v) => {
+    const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return "#" + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+  };
+  const hex2hsv = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    const h = d === 0 ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
+  };
+  const hsv = hex2hsv(st.color);
+  const wheel = $(".pk-wheel", kit), wctx = wheel.getContext("2d"), dot = $(".pk-dot", kit), light = $(".pk-light", kit);
+  let wheelV = -1;
+  function drawWheel() {
+    if (wheelV === hsv.v) return;
+    wheelV = hsv.v;
+    const S = wheel.width, c = S / 2, img = wctx.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = x - c + 0.5, dy = y - c + 0.5, d = Math.hypot(dx, dy) / c, i = (y * S + x) * 4;
+      if (d > 1) continue;
+      const hex = hsv2hex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, d, hsv.v);
+      img.data[i] = parseInt(hex.slice(1, 3), 16); img.data[i + 1] = parseInt(hex.slice(3, 5), 16); img.data[i + 2] = parseInt(hex.slice(5, 7), 16);
+      img.data[i + 3] = d > 0.985 ? Math.round(255 * (1 - d) / 0.015) : 255;   // soft edge
+    }
+    wctx.putImageData(img, 0, 0);
+  }
+  const setColor = () => {
+    st.color = hsv2hex(hsv.h, hsv.s, hsv.v);
+    kit.style.setProperty("--paint", st.color);
+    $(".pk-chip", kit).style.background = st.color;
+    $(".pk-hex", kit).textContent = st.color.toUpperCase();
+    const a = hsv.h * Math.PI / 180;
+    dot.style.left = 50 + Math.cos(a) * hsv.s * 50 + "%";
+    dot.style.top = 50 + Math.sin(a) * hsv.s * 50 + "%";
+    dot.style.background = st.color;
+    light.style.setProperty("--hue", hsv2hex(hsv.h, hsv.s, 1));
+  };
+  light.value = Math.round(hsv.v * 100);
+  setColor();
+  const pick = (e) => {
+    const b = wheel.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
+    hsv.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+    hsv.s = Math.min(1, Math.hypot(dx, dy) / (b.width / 2));
+    if (hsv.v < 0.15) { hsv.v = 1; light.value = 100; drawWheel(); }     // picking a colour on a black wheel: light it up
+    setColor();
+  };
+  wheel.addEventListener("pointerdown", (e) => { wheel.setPointerCapture(e.pointerId); pick(e); });
+  wheel.addEventListener("pointermove", (e) => { if (wheel.hasPointerCapture(e.pointerId)) pick(e); });
+  light.addEventListener("input", () => { hsv.v = light.value / 100; drawWheel(); setColor(); });
+
+  // brush: type + size + clear
+  const sizeIn = $(".pk-size", kit), sizeOut = $(".pk-size-out", kit);
+  const setBrush = () => {
+    kit.querySelectorAll("[data-brush]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.brush === st.brush)));
+    sizeIn.value = st.size;
+    sizeOut.textContent = st.size + " px";
+    sizeRing();
+  };
+  setBrush();
+  kit.querySelectorAll("[data-brush]").forEach((b) => b.addEventListener("click", () => { st.brush = b.dataset.brush; setBrush(); }));
+  sizeIn.addEventListener("input", () => { st.size = +sizeIn.value; setBrush(); });
+
+  // Undo / Redo: the buttons, and ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y on Windows) — not while typing in a field
+  const histBtn = (h) => $(`[data-hist="${h}"]`, kit);
+  syncHistory = () => { histBtn("undo").disabled = !strokes.length; histBtn("redo").disabled = !undone.length; };
+  restore();
+  $(".pk-save", kit).addEventListener("click", () => saveDesktopImage($(".pk-save span", kit)));
+  histBtn("undo").addEventListener("click", undo);
+  histBtn("redo").addEventListener("click", redo);
+  addEventListener("keydown", (e) => {
+    if (isMobile() || !(e.metaKey || e.ctrlKey) || e.altKey || e.target.closest?.("input, textarea, [contenteditable]")) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey && strokes.length) { e.preventDefault(); undo(); }
+    else if (((k === "z" && e.shiftKey) || (k === "y" && e.ctrlKey)) && undone.length) { e.preventDefault(); redo(); }
+  });
+}
+
+// "Save as image" (brush panel, or right-click the desktop): a picture of the whole desktop as it looks now —
+// wallpaper, painting, portrait, icons, widgets, dock and any open windows — downloaded as a PNG.
+// Browsers can't take real screenshots, so modern-screenshot (assets/vendor, MIT) redraws the page into an image;
+// it's loaded only the first time someone saves. Pop-ups, menus and the brush outline are left out.
+let screenshotLib = null;
+async function saveDesktopImage(label) {
+  if (saveDesktopImage.busy) return;
+  saveDesktopImage.busy = true;
+  const text = label?.textContent;
+  if (label) label.textContent = "Saving…";
+  const root = document.documentElement;
+  try {
+    screenshotLib ||= new Promise((ok, fail) => {
+      const el = document.createElement("script");
+      el.src = "assets/vendor/modern-screenshot.js";
+      el.onload = () => (window.modernScreenshot ? ok(window.modernScreenshot) : fail(new Error("modern-screenshot missing")));
+      el.onerror = () => { screenshotLib = null; fail(new Error("modern-screenshot didn't load")); };
+      document.head.append(el);
+    });
+    const lib = await screenshotLib;
+    root.classList.add("snapshot");          // no animations or transitions while the picture is taken (styles.css)
+    const skip = ".paint-ring, .paint-pop, .notif-stack, .nc, .cc, .menu, .lock, .dock-tip, noscript, script";
+    const blob = await lib.domToBlob(document.body, {
+      width: innerWidth, height: innerHeight, scale: Math.min(devicePixelRatio || 1, 2), backgroundColor: "#f4f4f4",
+      filter: (node) => !(node instanceof Element && node.matches(skip)),
+    });
+    if (!blob) throw new Error("no image");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${PROFILE.name} – my desktop painting.png`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    trackEvent("Painting saved");
+    if (label) label.textContent = "Saved ✓";
+  } catch (err) {
+    console.warn("Couldn't save the desktop image:", err);
+    if (label) label.textContent = "Couldn't save — try again";
+  } finally {
+    root.classList.remove("snapshot");
+    saveDesktopImage.busy = false;
+    if (label) setTimeout(() => { label.textContent = text; }, 2200);
+  }
 }
 
 // The wallpaper drifts opposite to the mouse (eased, like a parallax live desktop) and, all the time,
@@ -2151,3 +2577,4 @@ document.fonts?.ready.then(stackWidgets);
 renderDock();
 liveWallpaper();
 wallpaperSwitcher();
+paintDesktop();

@@ -234,6 +234,82 @@ button { font: inherit; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 50px) scale(.97); } }
 .desktop.has-window .figure { filter: blur(10px); }
 
+/* ---------- Paint the desktop (script.js → paintDesktop; settings: PAINT) ----------
+   The painting is a canvas inside the wallpaper, behind the portrait and everything else. script.js sets its
+   opacity (PAINT.opacity, 50%) so the paint is never more opaque than that. */
+.paint-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: filter .45s ease; }
+.desktop.has-window .paint-canvas { filter: blur(10px); }
+.desktop.painting, .desktop.painting .icons { cursor: crosshair; }
+/* the brush outline that follows the mouse */
+.paint-ring {
+  position: fixed; left: 0; top: 0; z-index: 1990; pointer-events: none; border-radius: 50%;
+  border: 1px solid rgba(0,0,0,.55); box-shadow: 0 0 0 1px rgba(255,255,255,.85);
+}
+.paint-ring.square { border-radius: 2px; }
+.paint-ring[hidden] { display: none; }
+/* the paint can and brush, bottom left under the widgets */
+.paint-kit { position: fixed; left: 2vw; bottom: 14px; z-index: 1500; display: flex; align-items: flex-end; gap: 2px; --paint: #e5392b; }
+.pk-btn {
+  width: 60px; height: 60px; padding: 0; border: 0; background: none; cursor: default;
+  filter: drop-shadow(0 5px 8px rgba(0,0,0,.2)); transition: translate .2s cubic-bezier(.3,1.4,.5,1), scale .2s cubic-bezier(.3,1.4,.5,1);
+}
+.pk-btn:hover, .pk-btn[aria-expanded="true"] { translate: 0 -4px; scale: 1.06; }
+.pk-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.pk-btn svg { display: block; width: 100%; height: 100%; }
+.pk-paint { fill: var(--paint); }
+.paint-pop {
+  position: absolute; left: calc(100% + 12px); bottom: 4px; width: 236px; padding: 12px; border-radius: 14px;
+  display: grid; gap: 12px; user-select: none; -webkit-user-select: none; animation: menu-in .12s ease-out;
+  background: rgba(246,246,246,.78); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.14), inset 0 0 0 .5px rgba(255,255,255,.55), 0 10px 30px rgba(0,0,0,.16);
+  color: rgba(0,0,0,.88);
+}
+.paint-pop[hidden] { display: none; }
+.pk-wheel-wrap { position: relative; width: 168px; height: 168px; margin: 2px auto 0; }
+.pk-wheel { display: block; width: 100%; height: 100%; border-radius: 50%; cursor: crosshair; touch-action: none; }
+.pk-dot {
+  position: absolute; width: 16px; height: 16px; border-radius: 50%; translate: -50% -50%; pointer-events: none;
+  border: 2.5px solid #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.35), 0 1px 4px rgba(0,0,0,.35);
+}
+.pk-label { display: grid; grid-template-columns: 1fr auto; gap: 7px; margin: 0; font-size: 12px; font-weight: 600; color: rgba(0,0,0,.6); }
+.pk-label input { grid-column: 1 / -1; width: 100%; margin: 0; }
+.pk-size-out { font-weight: 500; }
+.pk-size { accent-color: var(--accent); }
+.pk-light {
+  -webkit-appearance: none; appearance: none; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, #000, var(--hue, #f00)); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.2);
+}
+.pk-light::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.3), 0 1px 3px rgba(0,0,0,.3); }
+.pk-light::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.3), 0 1px 3px rgba(0,0,0,.3); }
+.pk-now { display: flex; align-items: center; gap: 8px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(0,0,0,.7); }
+.pk-chip { width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.2); }
+.pk-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pk-types button {
+  display: grid; justify-items: center; gap: 4px; padding: 8px 2px 6px; border: 0; border-radius: 9px; cursor: default;
+  background: rgba(255,255,255,.55); box-shadow: 0 0 0 .5px rgba(0,0,0,.06); font: inherit; font-size: 11px; color: rgba(0,0,0,.75);
+}
+.pk-types button:hover { background: rgba(255,255,255,.85); }
+.pk-types button[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 2px var(--accent); color: rgba(0,0,0,.9); }
+.pk-types svg { width: 24px; height: 24px; fill: var(--paint); }
+.pk-history { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pk-hist {
+  height: 30px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 7px;
+  background: rgba(0,0,0,.07); cursor: default; font: inherit; font-size: 12.5px; color: rgba(0,0,0,.8);
+}
+.pk-hist:hover:not(:disabled) { background: rgba(0,0,0,.11); }
+.pk-hist:disabled { opacity: .4; }
+.pk-hist svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.pk-save {
+  height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 7px;
+  background: var(--accent); color: #fff; cursor: default; font: inherit; font-size: 12.5px; font-weight: 500;
+}
+.pk-save:hover { background: #0a6ee0; }
+.pk-save svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pk-note { margin: -2px 0 0; font-size: 11px; line-height: 1.35; color: rgba(0,0,0,.48); text-align: center; }
+/* while "Save as image" takes its picture: everything still, as it is on screen (script.js → saveDesktopImage) */
+.snapshot *, .snapshot *::before, .snapshot *::after { animation: none !important; transition: none !important; }
+@media (max-width: 700px) { .paint-kit, .paint-ring, .paint-canvas { display: none; } }   /* computers only */
+
 /* ---------- Desktop icons ---------- */
 .icons { position: absolute; inset: var(--menu-h) 0 0; }
 .icon.tidying, .widget.tidying, .notes-widget.tidying, .photos-widget.tidying { transition: left .55s cubic-bezier(.3,1.25,.5,1), top .55s cubic-bezier(.3,1.25,.5,1) !important; }

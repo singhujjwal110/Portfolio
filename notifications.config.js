@@ -24,6 +24,8 @@ const NOTIFICATIONS = {
   welcomeBack: { title: "Welcome back!", body: "You came back. That's a good sign 😄" },
   // visitor's clock says 11pm–4am
   lateNight: { title: "Browsing portfolios at midnight?", body: "Respect. Designers work late too 🌙" },
+  // the first stroke on the desktop (paint kit, bottom left) — also says that paintings are shared with you
+  painted: { title: "Ooh, an artist 🎨", body: "I get to see what you paint here. Undo anything you'd rather keep to yourself." },
 
   // a project window scrolled halfway
   rate: { title: "Be honest… do you like this one?", body: "{project}", yes: "👍", no: "👎" },

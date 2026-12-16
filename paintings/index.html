@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Desktop paintings</title>
+  <!-- Your private gallery of the paintings visitors left on the desktop (api/paintings.js has the setup).
+       Asks for GALLERY_PASSWORD; it's kept only for this browser tab. -->
+  <style>
+    :root { color-scheme: light; --accent: #007aff; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color: #1d1d1f; background: #f2f2f4; }
+    header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 14px 24px;
+      background: rgba(246,246,248,.8); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-bottom: .5px solid rgba(0,0,0,.1); }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+    .count { color: rgba(0,0,0,.5); }
+    .spacer { flex: 1; }
+    button { font: inherit; border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer; background: rgba(0,0,0,.07); color: inherit; }
+    button:hover { background: rgba(0,0,0,.11); }
+    button.primary { background: var(--accent); color: #fff; }
+    button.primary:hover { background: #0a6ee0; }
+    button.danger { color: #d70015; }
+    main { padding: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+    .card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06); }
+    .card canvas { display: block; width: 100%; height: auto; background: #f4f4f4; cursor: zoom-in; }
+    .info { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+    .info .meta { flex: 1; min-width: 0; font-size: 12.5px; color: rgba(0,0,0,.55); }
+    .info .meta b { display: block; font-size: 13.5px; color: #1d1d1f; font-weight: 600; }
+    .info button { padding: 5px 10px; font-size: 12.5px; }
+    .empty, .msg { text-align: center; color: rgba(0,0,0,.5); padding: 60px 20px; }
+    .more { display: block; margin: 24px auto 0; }
+    form.login { max-width: 320px; margin: 18vh auto; display: grid; gap: 10px; text-align: center; }
+    form.login input { font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); background: #fff; }
+    form.login p { margin: 0; color: rgba(0,0,0,.55); }
+    .error { color: #d70015; min-height: 1.4em; }
+    dialog { border: 0; padding: 0; border-radius: 12px; max-width: 94vw; max-height: 94vh; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+    dialog::backdrop { background: rgba(0,0,0,.55); }
+    dialog canvas { display: block; max-width: 94vw; max-height: 94vh; width: auto; height: auto; cursor: zoom-out; }
+  </style>
+</head>
+<body>
+  <form class="login" id="login" hidden>
+    <h1>Desktop paintings</h1>
+    <p>Paintings visitors left on your portfolio desktop.</p>
+    <input type="password" id="password" placeholder="Gallery password" autocomplete="current-password" required autofocus />
+    <button class="primary" type="submit">Open gallery</button>
+    <div class="error" id="login-error" role="alert"></div>
+  </form>
+
+  <div id="app" hidden>
+    <header>
+      <h1>Desktop paintings</h1>
+      <span class="count" id="count"></span>
+      <span class="spacer"></span>
+      <button type="button" id="refresh">Refresh</button>
+      <button type="button" id="logout">Lock</button>
+    </header>
+    <main>
+      <div class="grid" id="grid"></div>
+      <p class="msg" id="msg" hidden></p>
+      <button class="more" type="button" id="more" hidden>Load more</button>
+    </main>
+  </div>
+  <dialog id="zoom"></dialog>
+
+  <script src="../paint-engine.js"></script>
+  <script>
+    const API = "/api/paintings", PASS_KEY = "gallery-password";
+    const $ = (s) => document.querySelector(s);
+    let password = sessionStorage.getItem(PASS_KEY) || "", next = 0, total = 0;
+
+    // ---------- loading ----------
+    async function api(method, query = "") {
+      const r = await fetch(API + query, { method, headers: { Authorization: `Bearer ${password}` }, cache: "no-store" });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status });
+      return data;
+    }
+    async function load(reset) {
+      if (reset) { $("#grid").replaceChildren(); next = 0; }
+      $("#more").hidden = true;
+      showMsg("Loading…");
+      try {
+        const data = await api("GET", `?offset=${next}`);
+        total = data.total; next = data.next;
+        showMsg(total ? "" : "No paintings yet. They'll show up here once visitors paint on the desktop.");
+        updateCount();
+        for (const item of data.items) $("#grid").append(await card(item));
+        $("#more").hidden = next == null;
+      } catch (err) {
+        if (err.status === 401) return lock(err.message === "wrong password" ? "That password didn't work." : err.message);
+        showMsg(`Couldn't load the paintings: ${err.message}`);
+      }
+    }
+    const showMsg = (t) => { $("#msg").textContent = t; $("#msg").hidden = !t; };
+    const updateCount = () => { $("#count").textContent = `${total} painting${total === 1 ? "" : "s"}`; };
+
+    // ---------- drawing a painting: wallpaper, the painting (50%), the portrait on top ----------
+    const images = new Map();
+    const image = (src) => {
+      if (!images.has(src)) images.set(src, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = "/" + src; }));
+      return images.get(src);
+    };
+    // scale: output pixels per screen pixel of the visitor's screen
+    async function render(p, scale) {
+      const E = PaintEngine, pad = E.WALL_PAD;
+      // the painting, at the size it was painted
+      const paint = document.createElement("canvas"), scratch = document.createElement("canvas");
+      paint.width = scratch.width = p.w; paint.height = scratch.height = p.h;
+      const pctx = paint.getContext("2d"), painter = E.painter(pctx, scratch.getContext("2d"), () => p.dpr);
+      E.decode(p, p.w, p.h, p.dpr).forEach(painter.replay);
+
+      const out = document.createElement("canvas");
+      out.width = Math.round(p.vw * scale); out.height = Math.round(p.vh * scale);
+      const c = out.getContext("2d");
+      c.scale(scale, scale);
+      // the wallpaper gradient (styles.css → .wallpaper), which starts 40px above the screen
+      const g = c.createLinearGradient(0, -pad, 0, p.vh + pad);
+      g.addColorStop(0, "#ffffff"); g.addColorStop(0.45, "#f4f4f4"); g.addColorStop(1, "#e4e4e4");
+      c.fillStyle = g; c.fillRect(0, 0, p.vw, p.vh);
+      // the painting (its canvas covers the wallpaper, 40px bigger than the screen on each side)
+      c.globalAlpha = p.opacity || E.OPACITY;
+      c.drawImage(paint, pad * p.dpr, pad * p.dpr, p.vw * p.dpr, p.vh * p.dpr, 0, 0, p.vw, p.vh);
+      c.globalAlpha = 1;
+      // the portrait that was showing, cut out with its mask
+      if (p.wallpaper) {
+        const [img, mask] = await Promise.all([image(p.wallpaper.image), image(p.wallpaper.mask)]);
+        if (img && mask) {
+          const f = E.figureBox(p.vw, p.vh), fig = document.createElement("canvas");
+          fig.width = Math.round(f.w * scale); fig.height = Math.round(f.h * scale);
+          const fc = fig.getContext("2d");
+          fc.drawImage(img, 0, 0, fig.width, fig.height);
+          fc.globalCompositeOperation = "destination-in";
+          fc.drawImage(mask, 0, 0, fig.width, fig.height);
+          c.drawImage(fig, f.x - pad, f.y - pad, f.w, f.h);
+        }
+      }
+      return out;
+    }
+
+    // ---------- one card per painting ----------
+    const when = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+    async function card({ painting: p, uploadedAt }) {
+      const el = document.createElement("article");
+      el.className = "card";
+      const preview = await render(p, Math.min(2, (devicePixelRatio || 1) * 340 / p.vw));
+      preview.title = "Click to enlarge";
+      preview.addEventListener("click", async () => {
+        const big = await render(p, Math.min(p.dpr, 2));
+        big.addEventListener("click", () => $("#zoom").close());
+        $("#zoom").replaceChildren(big); $("#zoom").showModal();
+      });
+      const info = document.createElement("div");
+      info.className = "info";
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const title = document.createElement("b");
+      title.textContent = when(p.savedAt || uploadedAt);
+      meta.append(title, `${p.strokes.length} stroke${p.strokes.length === 1 ? "" : "s"} · ${Math.round(p.vw)}×${Math.round(p.vh)}`);
+      const dl = document.createElement("button");
+      dl.type = "button"; dl.textContent = "Download";
+      dl.addEventListener("click", async () => {
+        const full = await render(p, Math.min(p.dpr, 2));
+        full.toBlob((blob) => {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `desktop-painting-${(p.savedAt || uploadedAt).slice(0, 16).replace(/[:T]/g, "-")}.png`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        }, "image/png");
+      });
+      const rm = document.createElement("button");
+      rm.type = "button"; rm.className = "danger"; rm.textContent = "Delete";
+      rm.addEventListener("click", async () => {
+        if (!confirm("Delete this painting for good?")) return;
+        try { await api("DELETE", `?id=${encodeURIComponent(p.id)}`); el.remove(); total--; updateCount(); }
+        catch (err) { alert(`Couldn't delete it: ${err.message}`); }
+      });
+      info.append(meta, dl, rm);
+      el.append(preview, info);
+      return el;
+    }
+
+    // ---------- password ----------
+    function lock(error = "") {
+      password = ""; sessionStorage.removeItem(PASS_KEY);
+      $("#app").hidden = true; $("#login").hidden = false;
+      $("#login-error").textContent = error;
+      $("#password").value = ""; $("#password").focus();
+    }
+    function open() { $("#login").hidden = true; $("#app").hidden = false; load(true); }
+    $("#login").addEventListener("submit", (e) => {
+      e.preventDefault();
+      password = $("#password").value;
+      sessionStorage.setItem(PASS_KEY, password);
+      open();
+    });
+    $("#logout").addEventListener("click", () => lock());
+    $("#refresh").addEventListener("click", () => load(true));
+    $("#more").addEventListener("click", () => load(false));
+    $("#zoom").addEventListener("click", (e) => { if (e.target === $("#zoom")) $("#zoom").close(); });
+    password ? open() : lock();
+  </script>
+</body>
+</html>
