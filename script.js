@@ -312,6 +312,7 @@ const WIDGET = {
 // Every photo is shown whole (never cropped); any space around it is filled with a blurred copy of it.
 // Computers only (hidden on phones): it sits under the Notes widget (see stackWidgets).
 const PHOTOS_WIDGET = {
+  show: false,                          // false = hidden for now; set to true to bring it back
   title: "Photos",
   caption: "Featured Photo",
   interval: 5,
@@ -324,13 +325,24 @@ const PHOTOS_WIDGET = {
 const NOTES_WIDGET = {
   title: "Notes",
   items: [
-    { label: "About Me", note: "About" },
+    { label: "About Me", note: "About Me" },
     { label: "Experience", note: "Experience" },
     { label: "Recognitions", note: "Recognitions" },
+    { label: "Resume", note: "Resume" },          // a link note: opens the Resume window
   ],
 };
 
 const NOTES = [
+  {
+    title: "About Me", date: "5 December 2026 at 10:00 PM", preview: "Hello there…", active: true,
+    bodyHtml: `
+      <h3>Hello!</h3>
+      <p>I'm Ujjwal, a visual designer from New Delhi — currently a Graphic Designer at Snapdeal, with an M.Des in Visual Communication from Delhi Technological University.</p>
+      <h3>What I Do</h3>
+      <ul><li>Graphic Design</li><li>Interaction Design</li><li>Visual Storytelling</li><li>Typography</li><li>User-Centered Design</li><li>Information Architecture</li><li>Wireframing &amp; Prototyping</li><li>Design Thinking</li><li>User Research</li></ul>
+      <h3>Tools</h3>
+      <ul><li>Adobe Illustrator</li><li>Adobe Photoshop</li><li>Adobe InDesign</li><li>Adobe After Effects</li><li>Adobe Premiere Pro</li><li>Adobe XD</li><li>Figma</li></ul>`,
+  },
   {
     title: "Experience", date: "5 December 2026 at 10:00 PM", preview: "Snapdeal, Wishbox, Thumbpin…",
     bodyHtml: `
@@ -365,22 +377,15 @@ const NOTES = [
       <p class="role"><b class="company">College of Art, Delhi</b><span class="position">BFA, Applied Art</span><span class="muted">July 2018 – June 2022 · 76.8%</span></p>`,
   },
   {
-    title: "About", date: "5 December 2026 at 10:00 PM", preview: "Hello there…", active: true,
-    bodyHtml: `
-      <h3>Hello!</h3>
-      <p>I'm Ujjwal, a visual designer from New Delhi — currently a Graphic Designer at Snapdeal, with an M.Des in Visual Communication from Delhi Technological University.</p>
-      <h3>What I Do</h3>
-      <ul><li>Graphic Design</li><li>Interaction Design</li><li>Visual Storytelling</li><li>Typography</li><li>User-Centered Design</li><li>Information Architecture</li><li>Wireframing &amp; Prototyping</li><li>Design Thinking</li><li>User Research</li></ul>
-      <h3>Tools</h3>
-      <ul><li>Adobe Illustrator</li><li>Adobe Photoshop</li><li>Adobe InDesign</li><li>Adobe After Effects</li><li>Adobe Premiere Pro</li><li>Adobe XD</li><li>Figma</li></ul>`,
-  },
-  {
-    title: "Recognitions", date: "5 December 2026 at 10:00 PM", preview: "Typoday 2022, D'source, IFP…",
+    title: "Recognitions", date: "5 December 2026 at 10:00 PM", preview: "IFP, D'source, Typoday 2022…",
     bodyHtml: `
       <h3>Recognitions</h3>
-      <p><b>Typoday 2022</b> — Poster Design Competition Winner<br><span class="muted">September 2022</span></p>
+      <p><b>IFP – Indian Film Festival</b> — Nominated, 50-Hours Design Challenge<br><span class="muted">August 2024</span></p>
       <p><b>D'source DIC-BHU SDGs</b> — Poster Design Challenge Winner<br><span class="muted">January 2024</span></p>
-      <p><b>IFP – Indian Film Festival</b> — Nominated, 50-Hours Design Challenge<br><span class="muted">August 2024</span></p>`,
+      <p><b>Typoday 2022</b> — Poster Design Competition Winner<br><span class="muted">September 2022</span></p>
+      <p><b>Slogan Writing &amp; Poster Competition</b> — 1st Rank, Zonal Level<br><span class="muted">2017</span></p>
+      <p><b>FIWLA</b> — Awarded Best Poster, National Level<br><span class="muted">2017</span></p>
+      <p><b>Doordarshan Annual Calendar 2017</b> — 2 Posters Published<br><span class="muted">2017</span></p>`,
   },
   { title: "Resume", href: PROFILE.resume },
 ];
@@ -946,6 +951,8 @@ function renderNotesWidget() {
     const b = e.target.closest("button");
     if (!b || dragged()) return;
     if (b.dataset.note) trackEvent("Notes widget clicked", { note: b.dataset.note });
+    const link = NOTES.find((n) => n.title === b.dataset.note && n.href);
+    if (link) return link.href === PROFILE.resume ? openResume() : window.open(link.href, "_blank", "noopener");
     openNotes(b.dataset.note);
   });
 }
@@ -955,7 +962,7 @@ function renderNotesWidget() {
 const photosFolder = () => ({ id: "photos", title: PHOTOS_WIDGET.title, type: "folder", images: PHOTOS_WIDGET.images });
 function renderPhotosWidget() {
   const W = PHOTOS_WIDGET;
-  if (!W?.images?.length) return;
+  if (!W?.show || !W.images?.length) return;
   const el = document.createElement("section");
   el.className = "photos-widget";
   el.setAttribute("aria-label", `${W.title} widget`);
