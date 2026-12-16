@@ -9,8 +9,22 @@
   <link rel="icon" href="assets/avatar.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <!-- Lock screen: on computers, once per visit (add ?lock to the address to see it again). Decided here, before
+       the page paints, so the desktop never flashes first. The lock itself is built by script.js → lockScreen. -->
+  <script>
+    try {
+      const q = new URLSearchParams(location.search);
+      if (q.has("lock") || (!sessionStorage.getItem("lock-seen") && q.get("dev") !== "fast" && matchMedia("(min-width: 701px)").matches)) {
+        document.documentElement.classList.add("locked");
+        // start loading the logo animation straight away (it's the first thing that plays)
+        const pre = document.createElement("link");
+        Object.assign(pre, { rel: "preload", as: "image", href: "assets/logo/us-logo-animation.png" });
+        document.head.appendChild(pre);
+      }
+    } catch (e) { /* storage unavailable: no lock screen */ }
+  </script>
   <!-- Umami analytics (cookieless). data-domains: only the live site is counted, not localhost / previews.
        If you add your own domain later, add it to data-domains (comma-separated). -->
   <script defer src="https://cloud.umami.is/script.js" data-website-id="f48cdc11-e399-4cea-a4ef-1f4022019e7b" data-domains="portfolio001-seven-gamma.vercel.app"></script>
@@ -27,10 +41,16 @@
     </div>
     <!-- Everything below is generated from the config at the top of script.js -->
     <div class="icons" id="icons" aria-label="Projects"></div>
-    <div class="windows" id="windows"></div>
   </main>
 
+  <!-- open windows: above everything on the desktop and the menu bar; only the dock (and pop-up menus and
+       notifications) sit above them -->
+  <div class="windows" id="windows"></div>
+
   <nav class="dock" id="dock" aria-label="Dock"></nav>
+
+  <!-- Lock screen (see the head): filled in by script.js → lockScreen; LOCK_SCREEN in script.js has the text -->
+  <div class="lock" id="lock" role="dialog" aria-modal="true" aria-label="Welcome"></div>
 
   <noscript>
     <p class="noscript">This portfolio needs JavaScript turned on.</p>

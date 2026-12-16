@@ -28,6 +28,18 @@ const LINKS = [
 // Subject line filled in when someone presses "Send Email" on the Contact card.
 const CONTACT_SUBJECT = "Hello from your portfolio";
 
+// Lock screen: the first thing visitors see on a computer (once per visit; add ?lock to the address to see it
+// again). The US logo animation plays, then your name (PROFILE.name) rises in with a line on each side.
+// messages are typed one after the other in the pill under your photo. A click or any key opens the desktop.
+// logo: the animation as a sprite sheet — `frames` pictures of w × h, `cols` per row, played at `fps`; it stops
+// on the last one. (Made from LOGOMARK_1.gif: background cut out, played up to the solid orange logo.)
+const LOCK_SCREEN = {
+  logo: { sprite: "assets/logo/us-logo-animation.png", frames: 67, cols: 10, w: 232, h: 338, fps: 25 },
+  left: "Visual Designer",
+  right: "Based in New Delhi, India",
+  messages: ["Hey there!", "Click anywhere to enter"],
+};
+
 // Desktop items. x / y = position in % of the screen (desktop only — phones use a grid).
 // name: short label under the desktop icon (the full title is shown inside the project window).
 // type "project" (default) opens a project window; type "folder" opens a photo grid.
@@ -442,12 +454,13 @@ const minimizeWin = (el) => { el.classList.add("minimized"); el.classList.remove
 // A macOS (Sequoia-style) window: frosted toolbar with traffic lights and a bold title, content scrolling
 // underneath it. Options: app = name shown in bold in the menu bar while this window is in front;
 // subtitle = small grey line under the title; tools = buttons on the right of the toolbar.
-function openWin(id, { title, app, subtitle = "", tools = "", width = 980, height = 640, html, cls = "", x, y, onMount }) {
+// full: open filling the screen down to the dock (computers; the green button makes it a normal-size window)
+function openWin(id, { title, app, subtitle = "", tools = "", width = 980, height = 640, html, cls = "", x, y, full = false, onMount }) {
   const existing = wins.get(id);
   if (existing) { existing.el.classList.remove("minimized"); focusWin(existing.el); updateState(); return existing.el; }
 
   const el = document.createElement("section");
-  el.className = `win ${cls}`;
+  el.className = `win ${cls}${full && !isMobile() ? " maximized" : ""}`;
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", title || app || id);
   el.innerHTML = `
@@ -562,6 +575,7 @@ function openProject(p) {
     const total = sets.reduce((n, s) => n + s.images.length, 0);
     const side = (i, icon, label, count) => `<button class="side-item${i === "all" ? " active" : ""}" data-show="${i}">${icon}<span>${esc(label)}</span><small>${count}</small></button>`;
     return openWin(`p:${p.id}`, {
+      full: true,
       title: p.title, app: p.name || p.title,
       cls: named ? "finder sidebar-win" : "",
       html: named
@@ -589,6 +603,7 @@ function openProject(p) {
       : media(s, p.title))).join("")
     : `<div class="gallery-empty">No images yet — add them to <code>images</code> for “${esc(p.title)}” in script.js.</div>`;
   openWin(`p:${p.id}`, {
+    full: true,
     title: p.title, app: p.name || p.title,
     html: `<article class="proj">
       <h2>${esc(p.title)}</h2>
@@ -1696,12 +1711,12 @@ function watchProjectScroll(p, el) {
 }
 
 function notificationTriggers() {
-  // first visit or returning visitor, a few seconds after load; late night after that (it waits its turn)
-  setTimeout(() => {
+  // first visit or returning visitor, a few seconds after load (after the lock screen); late night after that
+  whenUnlocked(() => setTimeout(() => {
     notify(track.visits > 1 ? NOTICE.welcomeBack() : NOTICE.welcome());
     const h = new Date().getHours(), { from, to } = NOTIFY.lateNight;
     if (from > to ? h >= from || h < to : h >= from && h < to) notify(NOTICE.lateNight());
-  }, NOTIFY.firstDelay * 1000);
+  }, NOTIFY.firstDelay * 1000));
 
   // windows opening: projects (count + scroll), Resume, Contact
   let experienceSeen = false;
@@ -1939,8 +1954,184 @@ function initAnalytics() {
   }, true);
 }
 
+/* ---------- Lock screen ---------- */
+// Runs fn now, or once the lock screen has been opened.
+function whenUnlocked(fn) {
+  if (document.documentElement.classList.contains("locked")) document.addEventListener("lock:open", fn, { once: true });
+  else fn();
+}
+
+// index.html decides whether to lock (computers, first page of the visit) before the page paints; this builds it,
+// plays the intro and unlocks on a click or key press. Everything can be skipped at any moment by unlocking.
+function lockScreen() {
+  const root = document.documentElement, lock = $("#lock");
+  if (!lock) return;
+  if (!root.classList.contains("locked")) return lock.remove();
+  const L = LOCK_SCREEN;
+  const letters = (text) => [...text].map((c) => `<span>${esc(c)}</span>`).join("");
+  const [first, ...rest] = PROFILE.name.split(" "), nameLines = [first, rest.join(" ")].filter(Boolean);   // two lines
+  lock.classList.add("waiting");
+  lock.innerHTML = `
+    <canvas class="lock-logo" width="${L.logo.w}" height="${L.logo.h}" role="img" aria-label="US logo"></canvas>
+    <div class="lock-hero">
+      <div class="lock-row">
+        <span class="lock-side l"><i></i><span class="lbl" aria-label="${esc(L.left)}">${letters(L.left)}</span></span>
+        <h2 class="lock-name" aria-label="${esc(PROFILE.name)}">${nameLines.map((l) =>
+          `<span class="line">${[...l].map((c) => `<span class="ch">${esc(c)}</span>`).join("")}</span>`).join("")}</h2>
+        <span class="lock-side r"><span class="lbl" aria-label="${esc(L.right)}">${letters(L.right)}</span><i></i></span>
+      </div>
+    </div>
+    <button class="lock-user" type="button" aria-label="Enter the portfolio">
+      <img src="${esc(PROFILE.avatar)}" alt="" width="58" height="58" />
+      <span class="lock-pill"><span class="lock-msg"></span><span class="lock-caret"></span></span>
+    </button>`;
+  const q = (sel) => lock.querySelector(sel), msg = q(".lock-msg");
+
+  // typing in the pill: each message types out, waits, then deletes before the next (the last one stays)
+  const timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const type = (i, at) => {
+    const text = L.messages[i];
+    if (text == null) return;
+    [...text].forEach((_, k) => later(at + k * 55, () => { msg.textContent = text.slice(0, k + 1); }));
+    if (i === L.messages.length - 1) return;
+    const end = at + text.length * 55 + 1500;
+    [...text].forEach((_, k) => later(end + k * 30, () => { msg.textContent = text.slice(0, text.length - k - 1); }));
+    type(i + 1, end + text.length * 30 + 250);
+  };
+
+  // the logo animation: frame i of the sprite sheet drawn on the canvas
+  const logo = q(".lock-logo"), ctx = logo.getContext("2d"), sheet = new Image(), last = L.logo.frames - 1;
+  const drawFrame = (i) => {
+    const { w, h, cols } = L.logo;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(sheet, (i % cols) * w, Math.floor(i / cols) * h, w, h, 0, 0, w, h);
+  };
+  sheet.src = L.logo.sprite;
+
+  // hovering the name: letters near the mouse get wider and bolder (font width/weight), easing in and out
+  const name = q(".lock-name"), chars = [...name.querySelectorAll(".ch")];
+  const hover = (() => {
+    const v = chars.map(() => 0);
+    let px = -1e5, py = -1e5, raf = 0, sweeping = false;
+    const frame = () => {
+      raf = 0;
+      const reach = parseFloat(getComputedStyle(name).fontSize) * 1.7;
+      let moving = false;
+      chars.forEach((el, i) => {
+        const b = el.getBoundingClientRect();
+        const d = Math.hypot(px - (b.left + b.width / 2), (py - (b.top + b.height / 2)) * 1.6);
+        const k = Math.max(0, 1 - d / reach), target = k * k * (3 - 2 * k);           // smooth falloff
+        v[i] += (target - v[i]) * 0.16;
+        if (Math.abs(target - v[i]) < 0.002) v[i] = target; else moving = true;
+        el.style.fontVariationSettings = `"wdth" ${(115 + 10 * v[i]).toFixed(2)}, "wght" ${(620 + 280 * v[i]).toFixed(1)}`;
+      });
+      if (moving) raf = requestAnimationFrame(frame);
+    };
+    const to = (x, y) => { px = x; py = y; if (!raf) raf = requestAnimationFrame(frame); };
+    return {
+      move(x, y) { sweeping = false; to(x, y); },
+      leave() { to(-1e5, -1e5); },
+      // a "virtual mouse" passes over the name from left to right (stops if the visitor moves the mouse)
+      sweep(ms) {
+        const b = name.getBoundingClientRect(), from = performance.now();
+        sweeping = true;
+        const step = (now) => {
+          if (!sweeping || done) return;
+          const t = (now - from) / ms;
+          if (t >= 1) { sweeping = false; return to(-1e5, -1e5); }
+          to(b.left - b.height + (b.width + 2 * b.height) * t, b.top + b.height / 2);
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      },
+    };
+  })();
+  lock.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") hover.move(e.clientX, e.clientY); });
+  lock.addEventListener("pointerleave", () => hover.leave());
+
+  const t0 = performance.now();
+  let done = false;
+  const start = (loaded) => {
+    if (done) return;
+    lock.classList.remove("waiting");
+    q(".lock-user").focus({ preventScroll: true });
+    if (!loaded) sheet.decode().then(() => drawFrame(last), () => {});   // slow connection: just show the logo when it arrives
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (loaded) drawFrame(last);
+      msg.textContent = L.messages.at(-1) || "";
+      return;
+    }
+    const ease = "cubic-bezier(.2,.8,.2,1)";
+    const play = (sel, frames, opts) => lock.querySelectorAll(sel).forEach((el, i) =>
+      el.animate(frames, { fill: "both", easing: ease, ...opts, delay: (opts.delay || 0) + i * (opts.stagger || 0) }));
+    // 1. the logo animation plays in the middle of the screen, big…
+    const logoStart = 250, logoEnd = loaded ? logoStart + (L.logo.frames / L.logo.fps) * 1000 : 600;
+    if (loaded) {
+      const from = performance.now() + logoStart;
+      const step = (now) => {
+        if (done) return;
+        const i = Math.max(0, Math.min(last, Math.floor(((now - from) / 1000) * L.logo.fps)));
+        drawFrame(i);
+        if (i < last) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+    const r = logo.getBoundingClientRect(), dy = innerHeight / 2 - (r.top + r.height / 2);
+    // 2. …then shrinks up to the top of the screen
+    logo.animate([{ transform: `translateY(${dy}px) scale(2)` }, { transform: "none" }], { duration: 850, delay: logoEnd + 50, fill: "both", easing: "cubic-bezier(.7,0,.2,1)" });
+    // 3. the name rises letter by letter; the lines grow and the side labels type in; then a bold wave runs
+    //    across the name once (the same effect as hovering it)
+    const nameAt = logoEnd + 450, n = chars.length;
+    play(".lock-name .ch", [{ transform: "translateY(110%)" }, { transform: "none" }], { duration: 750, delay: nameAt, stagger: 45 });
+    play(".lock-side i", [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 900, delay: nameAt + 300 });
+    play(".lock-side.l .lbl span", [{ opacity: 0 }, { opacity: 1 }], { duration: 60, delay: nameAt + 500, stagger: 28, easing: "linear" });
+    play(".lock-side.r .lbl span", [{ opacity: 0 }, { opacity: 1 }], { duration: 60, delay: nameAt + 500, stagger: 28, easing: "linear" });
+    later(nameAt + 750 + n * 45 + 300, () => hover.sweep(1500));
+    // 4. the photo + pill (which says hello first)
+    play(".lock-user", [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 300 });
+    type(0, 700);
+  };
+  // wait for the logo animation and the name's font to load (up to 3 s; after that the rest plays anyway and the
+  // logo appears when it can)
+  const font = document.fonts ? document.fonts.load(`600 100px "Archivo"`).catch(() => {}) : Promise.resolve();
+  Promise.race([Promise.all([sheet.decode(), font]).then(() => true), new Promise((r) => setTimeout(() => r(false), 3000))])
+    .catch(() => false).then((loaded) => requestAnimationFrame(() => start(loaded)));
+
+  const unlock = (quick) => {
+    if (done) return;
+    done = true;
+    store.set("sessionStorage", "lock-seen", true);
+    timers.forEach(clearTimeout);
+    trackEvent("Lock screen opened", { seconds: Math.round((performance.now() - t0) / 1000) });
+    const finish = () => {
+      root.classList.remove("locked");
+      lock.remove();
+      removeEventListener("keydown", onKey, true);
+      document.dispatchEvent(new Event("lock:open"));
+    };
+    if (quick || matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    lock.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: "ease", fill: "forwards" }).finished.then(finish);
+    lock.querySelectorAll(".lock-logo, .lock-hero, .lock-user").forEach((el) =>
+      el.animate([{}, { transform: "translateY(-30px) scale(.98)" }], { duration: 500, easing: "ease-in", fill: "forwards" }));
+  };
+  // any key opens it (not shortcuts like ⌘R), and nothing else on the page reacts to that key
+  const onKey = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || ["Shift", "Meta", "Control", "Alt", "Tab"].includes(e.key)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    unlock();
+  };
+  addEventListener("keydown", onKey, true);
+  lock.addEventListener("click", () => unlock());
+  // made narrow (phone size): no lock screen there
+  const narrow = matchMedia("(max-width: 700px)");
+  narrow.addEventListener("change", () => { if (narrow.matches) unlock(true); });
+}
+
 renderMenubar();
 initAnalytics();
+lockScreen();
 initNotifications();
 renderIcons();
 renderWidget();
