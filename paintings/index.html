@@ -40,7 +40,9 @@
     dialog { border: 0; padding: 0; border-radius: 12px; max-width: 94vw; max-height: 94vh; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
     dialog::backdrop { background: rgba(0,0,0,.55); }
     .card img.shot { display: block; width: 100%; height: auto; cursor: zoom-in; }
-    #stage { position: fixed; left: -20000px; top: 0; border: 0; pointer-events: none; }
+    /* the hidden desktop: on the page (browsers slow down frames that are off screen) but invisible and behind it */
+    #stage { position: fixed; left: 0; top: 0; z-index: -1; border: 0; opacity: 0; pointer-events: none; }
+    .card .note { margin: 0; padding: 0 12px 10px; font-size: 11.5px; color: #b25000; }
     dialog canvas, dialog img { display: block; max-width: 94vw; max-height: 94vh; width: auto; height: auto; cursor: zoom-out; }
   </style>
 </head>
@@ -169,7 +171,10 @@
         const f = await stage();
         f.style.width = `${p.vw}px`; f.style.height = `${p.vh}px`;   // the visitor's screen size
         await sleep(150);                                             // let the desktop lay itself out
-        return f.contentWindow.snapshotDesktop(p, scale);
+        return Promise.race([
+          f.contentWindow.snapshotDesktop(p, scale),
+          sleep(25000).then(() => { throw new Error("it took too long"); }),
+        ]);
       });
       queue = run.catch(() => {});
       return run;
@@ -202,7 +207,13 @@
         img.className = "shot"; img.title = "Click to enlarge";
         img.addEventListener("click", enlarge);
         img.decode().catch(() => {}).then(() => { preview.replaceWith(img); preview = img; });
-      }).catch((err) => console.warn("Desktop picture failed, showing the quick one:", err));
+      }).catch((err) => {
+        console.warn("Desktop picture failed, showing the quick one:", err);
+        const note = document.createElement("p");
+        note.className = "note";
+        note.textContent = `Showing the painting only — the full desktop picture didn't work (${err.message}). Try Refresh.`;
+        el.append(note);
+      });
       const info = document.createElement("div");
       info.className = "info";
       const meta = document.createElement("div");
