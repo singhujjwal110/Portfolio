@@ -16,7 +16,9 @@
   <script>
     try {
       const q = new URLSearchParams(location.search);
-      if (q.has("lock") || (!sessionStorage.getItem("lock-seen") && q.get("dev") !== "fast" && matchMedia("(min-width: 701px)").matches)) {
+      // ?snapshot: the private gallery's hidden copy of the desktop (script.js → SNAPSHOT) — no lock screen
+      if (q.has("snapshot")) document.documentElement.classList.add("snapshot-mode");
+      else if (q.has("lock") || (!sessionStorage.getItem("lock-seen") && q.get("dev") !== "fast" && matchMedia("(min-width: 701px)").matches)) {
         document.documentElement.classList.add("locked");
         // start loading the logo animation straight away (it's the first thing that plays)
         const pre = document.createElement("link");
@@ -27,7 +29,17 @@
   </script>
   <!-- Umami analytics (cookieless). data-domains: only the live site is counted, not localhost / previews.
        If you add your own domain later, add it to data-domains (comma-separated). -->
-  <script defer src="https://cloud.umami.is/script.js" data-website-id="f48cdc11-e399-4cea-a4ef-1f4022019e7b" data-domains="portfolio001-seven-gamma.vercel.app"></script>
+  <!-- Not loaded in snapshot mode (?snapshot — the private gallery's hidden copy of the desktop), so those don't count. -->
+  <script>
+    if (!/[?&]snapshot\b/.test(location.search)) {
+      const s = document.createElement("script");
+      s.defer = true;
+      s.src = "https://cloud.umami.is/script.js";
+      s.dataset.websiteId = "f48cdc11-e399-4cea-a4ef-1f4022019e7b";
+      s.dataset.domains = "portfolio001-seven-gamma.vercel.app";
+      document.head.appendChild(s);
+    }
+  </script>
 </head>
 <body>
   <main class="desktop" id="desktop">

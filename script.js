@@ -1343,6 +1343,10 @@ const COPY = typeof NOTIFICATIONS !== "undefined" ? NOTIFICATIONS : {};
 
 // Dev only (localhost, or ?dev in the address): notifyDev helpers + reset shortcuts. ?dev=fast shortens the waits.
 const urlParams = new URLSearchParams(location.search);
+// Snapshot mode (/?snapshot, set in index.html): the private gallery loads the desktop in a hidden frame to take a
+// picture of a visitor's painting on it. No lock screen, notifications, analytics, drifting wallpaper, and the
+// visitor's own painting in this browser is neither shown nor touched. See paintDesktop → snapshotDesktop.
+const SNAPSHOT = document.documentElement.classList.contains("snapshot-mode");
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || urlParams.has("dev");
 if (urlParams.get("dev") === "fast") Object.assign(NOTIFY, { gap: 3, idle: 10, remindLater: 15 });
 
@@ -1992,6 +1996,7 @@ function paintDesktop() {
   let saveTimer = 0;
   const write = () => {
     clearTimeout(saveTimer);
+    if (SNAPSHOT) return;
     try {
       if (!strokes.length) localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, JSON.stringify(PaintEngine.encode(strokes, canvas.width, canvas.height, dpr)));
@@ -1999,6 +2004,7 @@ function paintDesktop() {
   };
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(write, 400); queueSend(); };
   const restore = () => {
+    if (SNAPSHOT) return;
     try {
       strokes.push(...PaintEngine.decode(JSON.parse(localStorage.getItem(KEY) || "null"), canvas.width, canvas.height, dpr));
       redraw();
@@ -2032,7 +2038,7 @@ function paintDesktop() {
   };
   const send = (leaving) => {
     clearTimeout(sendTimer);
-    if (!unsent || !P.collect || DEV) return;
+    if (!unsent || !P.collect || DEV || SNAPSHOT) return;
     unsent = false;
     const body = payload();
     if (leaving && navigator.sendBeacon && body.length < BEACON_MAX && navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
@@ -2246,6 +2252,32 @@ function paintDesktop() {
   syncHistory = () => { histBtn("undo").disabled = !strokes.length; histBtn("redo").disabled = !undone.length; };
   restore();
   $(".pk-save", kit).addEventListener("click", () => saveDesktopImage($(".pk-save span", kit)));
+
+  // Snapshot mode: the gallery calls snapshotDesktop(painting, scale) to get a picture of the whole desktop with that
+  // painting on it — the portrait the visitor had, and the clock set to when they painted.
+  if (SNAPSHOT) window.snapshotDesktop = async (p, scale = 1) => {
+    const img = $("#figure img");
+    if (img && p.wallpaper && sitePath(img.getAttribute("src")) !== p.wallpaper.image) {
+      const next = new Image(686, 768);
+      next.alt = "";
+      next.src = "/" + p.wallpaper.image;
+      next.style.webkitMaskImage = next.style.maskImage = `url("/${p.wallpaper.mask}")`;
+      await next.decode().catch(() => {});
+      img.replaceWith(next);
+    }
+    stackWidgets();
+    fit();
+    strokes.length = undone.length = 0;
+    strokes.push(...PaintEngine.decode(p, canvas.width, canvas.height, dpr));
+    canvas.style.opacity = p.opacity || P.opacity;
+    redraw();
+    const clock = $(".mb-clock"), when = new Date(p.savedAt || Date.now());
+    if (clock && !Number.isNaN(+when)) {
+      const f = (o) => when.toLocaleString(undefined, o);
+      clock.textContent = `${f({ weekday: "short" })} ${when.getDate()} ${f({ month: "short" })} ${f({ hour: "numeric", minute: "2-digit" })}`;
+    }
+    return captureDesktop(scale);
+  };
   histBtn("undo").addEventListener("click", undo);
   histBtn("redo").addEventListener("click", redo);
   addEventListener("keydown", (e) => {
@@ -2261,28 +2293,36 @@ function paintDesktop() {
 // Browsers can't take real screenshots, so modern-screenshot (assets/vendor, MIT) redraws the page into an image;
 // it's loaded only the first time someone saves. Pop-ups, menus and the brush outline are left out.
 let screenshotLib = null;
+// A PNG of the desktop as it is now (scale: image pixels per screen pixel). Also used by the gallery (snapshot mode).
+async function captureDesktop(scale = Math.min(devicePixelRatio || 1, 2)) {
+  screenshotLib ||= new Promise((ok, fail) => {
+    const el = document.createElement("script");
+    el.src = "/assets/vendor/modern-screenshot.js";
+    el.onload = () => (window.modernScreenshot ? ok(window.modernScreenshot) : fail(new Error("modern-screenshot missing")));
+    el.onerror = () => { screenshotLib = null; fail(new Error("modern-screenshot didn't load")); };
+    document.head.append(el);
+  });
+  const lib = await screenshotLib, root = document.documentElement;
+  root.classList.add("snapshot");            // no animations or transitions while the picture is taken (styles.css)
+  try {
+    const skip = ".paint-ring, .paint-pop, .notif-stack, .nc, .cc, .menu, .lock, .dock-tip, noscript, script";
+    const blob = await lib.domToBlob(document.body, {
+      width: innerWidth, height: innerHeight, scale, backgroundColor: "#f4f4f4",
+      filter: (node) => !(node instanceof Element && node.matches(skip)),
+    });
+    if (!blob) throw new Error("no image");
+    return blob;
+  } finally {
+    root.classList.remove("snapshot");
+  }
+}
 async function saveDesktopImage(label) {
   if (saveDesktopImage.busy) return;
   saveDesktopImage.busy = true;
   const text = label?.textContent;
   if (label) label.textContent = "Saving…";
-  const root = document.documentElement;
   try {
-    screenshotLib ||= new Promise((ok, fail) => {
-      const el = document.createElement("script");
-      el.src = "assets/vendor/modern-screenshot.js";
-      el.onload = () => (window.modernScreenshot ? ok(window.modernScreenshot) : fail(new Error("modern-screenshot missing")));
-      el.onerror = () => { screenshotLib = null; fail(new Error("modern-screenshot didn't load")); };
-      document.head.append(el);
-    });
-    const lib = await screenshotLib;
-    root.classList.add("snapshot");          // no animations or transitions while the picture is taken (styles.css)
-    const skip = ".paint-ring, .paint-pop, .notif-stack, .nc, .cc, .menu, .lock, .dock-tip, noscript, script";
-    const blob = await lib.domToBlob(document.body, {
-      width: innerWidth, height: innerHeight, scale: Math.min(devicePixelRatio || 1, 2), backgroundColor: "#f4f4f4",
-      filter: (node) => !(node instanceof Element && node.matches(skip)),
-    });
-    if (!blob) throw new Error("no image");
+    const blob = await captureDesktop();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${PROFILE.name} – my desktop painting.png`;
@@ -2294,7 +2334,6 @@ async function saveDesktopImage(label) {
     console.warn("Couldn't save the desktop image:", err);
     if (label) label.textContent = "Couldn't save — try again";
   } finally {
-    root.classList.remove("snapshot");
     saveDesktopImage.busy = false;
     if (label) setTimeout(() => { label.textContent = text; }, 2200);
   }
@@ -2565,7 +2604,7 @@ function lockScreen() {
 renderMenubar();
 initAnalytics();
 lockScreen();
-initNotifications();
+if (!SNAPSHOT) initNotifications();
 renderIcons();
 renderWidget();
 renderNotesWidget();
@@ -2575,6 +2614,6 @@ let stackFrame;
 addEventListener("resize", () => { cancelAnimationFrame(stackFrame); stackFrame = requestAnimationFrame(stackWidgets); });
 document.fonts?.ready.then(stackWidgets);
 renderDock();
-liveWallpaper();
+if (!SNAPSHOT) liveWallpaper();
 wallpaperSwitcher();
 paintDesktop();

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Desktop paintings</title>
+  <link rel="icon" href="/assets/avatar.jpg" />
   <!-- Your private gallery of the paintings visitors left on the desktop (api/paintings.js has the setup).
        Asks for GALLERY_PASSWORD; it's kept only for this browser tab. -->
   <style>
@@ -38,7 +39,9 @@
     .error { color: #d70015; min-height: 1.4em; }
     dialog { border: 0; padding: 0; border-radius: 12px; max-width: 94vw; max-height: 94vh; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
     dialog::backdrop { background: rgba(0,0,0,.55); }
-    dialog canvas { display: block; max-width: 94vw; max-height: 94vh; width: auto; height: auto; cursor: zoom-out; }
+    .card img.shot { display: block; width: 100%; height: auto; cursor: zoom-in; }
+    #stage { position: fixed; left: -20000px; top: 0; border: 0; pointer-events: none; }
+    dialog canvas, dialog img { display: block; max-width: 94vw; max-height: 94vh; width: auto; height: auto; cursor: zoom-out; }
   </style>
 </head>
 <body>
@@ -141,18 +144,65 @@
       return out;
     }
 
+    // ---------- the whole desktop: the real site in a hidden frame (/?snapshot), with the painting put on it ----------
+    // script.js → snapshotDesktop returns a PNG; one frame, so the pictures are taken one after another.
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    let stageReady = null, queue = Promise.resolve();
+    function stage() {
+      stageReady ||= new Promise((ok, fail) => {
+        const f = document.createElement("iframe");
+        f.id = "stage"; f.src = "/?snapshot"; f.tabIndex = -1;
+        f.setAttribute("aria-hidden", "true");
+        f.style.width = "1440px"; f.style.height = "900px";
+        f.addEventListener("load", async () => {
+          const w = f.contentWindow;
+          for (let i = 0; i < 100 && !w.snapshotDesktop; i++) await sleep(100);
+          await w.document.fonts?.ready;
+          if (w.snapshotDesktop) ok(f); else { stageReady = null; fail(new Error("the desktop didn't load")); }
+        }, { once: true });
+        document.body.append(f);
+      });
+      return stageReady;
+    }
+    function desktopShot(p, scale) {
+      const run = queue.then(async () => {
+        const f = await stage();
+        f.style.width = `${p.vw}px`; f.style.height = `${p.vh}px`;   // the visitor's screen size
+        await sleep(150);                                             // let the desktop lay itself out
+        return f.contentWindow.snapshotDesktop(p, scale);
+      });
+      queue = run.catch(() => {});
+      return run;
+    }
+    const showBig = (node) => {
+      node.addEventListener("click", () => $("#zoom").close());
+      $("#zoom").replaceChildren(node); $("#zoom").showModal();
+    };
+    const blobImage = (blob) => { const img = new Image(); img.src = URL.createObjectURL(blob); img.alt = "A visitor's painting on the desktop"; return img; };
+
     // ---------- one card per painting ----------
     const when = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
     async function card({ painting: p, uploadedAt }) {
       const el = document.createElement("article");
       el.className = "card";
-      const preview = await render(p, Math.min(2, (devicePixelRatio || 1) * 340 / p.vw));
+      // a quick picture straight away (wallpaper, painting, portrait), then the whole desktop once it's taken
+      let preview = await render(p, Math.min(2, (devicePixelRatio || 1) * 340 / p.vw));
+      let full = null;                                               // the full-size desktop picture, made when needed
+      const fullShot = () => (full ||= desktopShot(p, Math.min(p.dpr || 1, 2)).catch((err) => { full = null; throw err; }));
+      const enlarge = async () => {
+        document.body.style.cursor = "progress";
+        try { showBig(blobImage(await fullShot())); }
+        catch { showBig(await render(p, Math.min(p.dpr, 2))); }
+        finally { document.body.style.cursor = ""; }
+      };
       preview.title = "Click to enlarge";
-      preview.addEventListener("click", async () => {
-        const big = await render(p, Math.min(p.dpr, 2));
-        big.addEventListener("click", () => $("#zoom").close());
-        $("#zoom").replaceChildren(big); $("#zoom").showModal();
-      });
+      preview.addEventListener("click", enlarge);
+      desktopShot(p, Math.min(1, (devicePixelRatio || 1) * 360 / p.vw)).then((blob) => {
+        const img = blobImage(blob);
+        img.className = "shot"; img.title = "Click to enlarge";
+        img.addEventListener("click", enlarge);
+        img.decode().catch(() => {}).then(() => { preview.replaceWith(img); preview = img; });
+      }).catch((err) => console.warn("Desktop picture failed, showing the quick one:", err));
       const info = document.createElement("div");
       info.className = "info";
       const meta = document.createElement("div");
@@ -163,14 +213,16 @@
       const dl = document.createElement("button");
       dl.type = "button"; dl.textContent = "Download";
       dl.addEventListener("click", async () => {
-        const full = await render(p, Math.min(p.dpr, 2));
-        full.toBlob((blob) => {
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = `desktop-painting-${(p.savedAt || uploadedAt).slice(0, 16).replace(/[:T]/g, "-")}.png`;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        }, "image/png");
+        dl.disabled = true; dl.textContent = "Preparing…";
+        let blob;
+        try { blob = await fullShot(); }
+        catch { blob = await new Promise((ok) => render(p, Math.min(p.dpr, 2)).then((c) => c.toBlob(ok, "image/png"))); }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `desktop-painting-${(p.savedAt || uploadedAt).slice(0, 16).replace(/[:T]/g, "-")}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        dl.disabled = false; dl.textContent = "Download";
       });
       const rm = document.createElement("button");
       rm.type = "button"; rm.className = "danger"; rm.textContent = "Delete";
