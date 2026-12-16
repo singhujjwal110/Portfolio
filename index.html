@@ -19,11 +19,11 @@
   <main class="desktop" id="desktop">
     <h1 class="sr-only">Ujjwal Singh — Visual Designer</h1>
     <div class="wallpaper" id="wallpaper" aria-hidden="true">
-      <!-- dark mode (computers only): a cut-out version, as the light one blends its white background away -->
-      <picture>
-        <source media="(prefers-color-scheme: dark) and (min-width: 701px)" srcset="assets/illustration-dark.png" />
-        <img class="figure" id="figure" src="assets/illustration.jpg" alt="" width="427" height="581" />
-      </picture>
+      <!-- the wallpaper figure (list in script.js → WALLPAPERS; click the desktop for the next one).
+           Each portrait is a JPG plus a small mask PNG that cuts its background away (see styles.css → .figure). -->
+      <div class="figure" id="figure">
+        <img src="assets/wallpapers/01.jpg" alt="" width="686" height="768" style="-webkit-mask-image: url(assets/wallpapers/01-mask.png); mask-image: url(assets/wallpapers/01-mask.png)" />
+      </div>
     </div>
     <!-- Everything below is generated from the config at the top of script.js -->
     <div class="icons" id="icons" aria-label="Projects"></div>

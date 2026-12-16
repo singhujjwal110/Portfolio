@@ -258,9 +258,32 @@ const PROJECTS = [
     seamless: true,
     images: Array.from({ length: 23 }, (_, i) => `assets/work/know-your-surroundings/${String(i + 1).padStart(2, "0")}.jpg`),
   },
+  {
+    id: "theobroma", name: "Theobroma", title: "Theobroma — Pastry Packaging", x: 88, y: 78,
+    thumb: "assets/work/theobroma/thumb-theobroma.jpg", ratio: "16/9",
+    description:
+      "Theobroma means 'Food of the Gods' in Greek, befitting our exclusive and indulgent range of offerings that include brownies, cakes, desserts, chocolates, breads and savouries. Our mission is to spread happiness by serving smiles on a plate, and this journey continues as we open Theobroma patisseries across the country.\n" +
+      "In the pastry earlier packaging the plates, tissue and spoon were handed over to the customers individually. But now the problem is solved and the spoon and napkins comes with the box itself.",
+    details: {
+      "Brief": "Theobroma Bakery — Pastry Packaging",
+      "Project type": "Packaging, Branding, Graphic Design",
+      "Software": "Photoshop, Illustrator, InDesign, Lightroom",
+    },
+    link: "https://www.behance.net/gallery/137097907/Theobroma-Pastry-Packaging",
+    seamless: true,
+    images: Array.from({ length: 18 }, (_, i) => `assets/work/theobroma/${String(i + 1).padStart(2, "0")}.jpg`),
+  },
 ];
 
 // The Notes app (dock). One note can be a link (e.g. your resume).
+// Wallpaper: the figure in the middle of the desktop. On a computer, clicking an empty part of the desktop
+// switches to the next one (round and round). Each is a JPG plus a mask PNG that cuts its background away,
+// so it works on any background (light and dark). The first one is also set in index.html.
+const WALLPAPERS = Array.from({ length: 5 }, (_, i) => {
+  const n = String(i + 1).padStart(2, "0");
+  return { image: `assets/wallpapers/${n}.jpg`, mask: `assets/wallpapers/${n}-mask.png` };
+});
+
 // Desktop widget (macOS-style): 4 of the images at a time; the Shuffle button deals 4 others.
 // x / y = position in % of the screen (desktop only — on phones it sits at the top of the home screen).
 const WIDGET = {
@@ -1799,6 +1822,36 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ---------- Live wallpaper ---------- */
+// Click an empty part of the desktop → the next wallpaper, swapped instantly (the portraits line up exactly, so
+// only the clothes change). Not on phones, and not for a click that only closed a menu or panel.
+function wallpaperSwitcher() {
+  const fig = $("#figure");
+  if (!fig || WALLPAPERS.length < 2) return;
+  const imageFor = (w) => {
+    const img = new Image(686, 768);
+    img.alt = ""; img.src = w.image;
+    img.style.webkitMaskImage = img.style.maskImage = `url("${w.mask}")`;
+    return img;
+  };
+  const preload = (i) => { const w = WALLPAPERS[i % WALLPAPERS.length]; new Image().src = w.image; new Image().src = w.mask; };
+  let at = 0, busy = false, closing = false;
+  addEventListener("load", () => setTimeout(() => preload(1), 1500));
+  // capture on window runs before the menus' own close-on-pointerdown, so this still sees them open
+  addEventListener("pointerdown", () => { closing = !!openMenu || !!$(".widget.expanded"); }, true);
+  desktop.addEventListener("click", async (e) => {
+    if (isMobile() || busy || closing || e.target.closest(".icon, .widget, .notes-widget, .photos-widget, .win")) return;
+    busy = true;
+    at = (at + 1) % WALLPAPERS.length;
+    const w = WALLPAPERS[at], old = fig.querySelector("img"), next = imageFor(w);
+    const mask = new Image(); mask.src = w.mask;
+    await Promise.all([next.decode(), mask.decode()].map((p) => p.catch(() => {})));   // ready first, so no blank frame
+    old.replaceWith(next);
+    trackEvent("Wallpaper changed");
+    preload(at + 1);
+    busy = false;
+  });
+}
+
 // The wallpaper drifts opposite to the mouse (eased, like a parallax live desktop) and, all the time,
 // floats slowly up and down — small and smooth enough not to distract.
 function liveWallpaper() {
@@ -1899,3 +1952,4 @@ addEventListener("resize", () => { cancelAnimationFrame(stackFrame); stackFrame 
 document.fonts?.ready.then(stackWidgets);
 renderDock();
 liveWallpaper();
+wallpaperSwitcher();

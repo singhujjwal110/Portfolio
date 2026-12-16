@@ -209,19 +209,27 @@ button { font: inherit; }
 /* ---------- Desktop ---------- */
 .desktop { position: fixed; inset: 0; overflow: hidden; background: #f4f4f4; }
 /* Live wallpaper: a layer a little bigger than the screen that drifts opposite to the mouse
-   (script.js → liveWallpaper). The gradient lives here too so the figure's multiply blend still works. */
+   (script.js → liveWallpaper). */
 .wallpaper {
   position: absolute; inset: -40px; will-change: transform;
   background: linear-gradient(180deg, #ffffff 0%, #f4f4f4 45%, #e4e4e4 100%);
 }
 .figure {
-  position: absolute; left: 50%; bottom: 0;
-  height: min(80vh, 840px); width: auto; max-width: none;
+  /* zoomed in: taller than the screen, its lower part below the bottom edge, so the head and shoulders fill the middle */
+  --fig-h: min(106vh, 1500px);
+  position: absolute; left: 50%; bottom: calc(var(--fig-h) * -.07);
+  height: var(--fig-h); width: auto; max-width: none;
   transform: translateX(-50%);
-  mix-blend-mode: multiply;               /* drops the JPG's white background into the grey */
   pointer-events: none; user-select: none;
   transition: filter .45s ease;
   animation: rise 1.1s cubic-bezier(.2,.8,.2,1) both;
+}
+/* the portrait: a JPG whose background a mask PNG cuts away (set inline / by script.js → wallpaperSwitcher).
+   The mask sits on the image and the blur on .figure, so a blurred figure keeps soft edges. */
+.figure img {
+  display: block; height: 100%; width: auto; max-width: none;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 50px) scale(.97); } }
 .desktop.has-window .figure { filter: blur(10px); }
@@ -665,6 +673,7 @@ button { font: inherit; }
   .desktop { overflow-y: auto; }
   .wallpaper { position: fixed; inset: -16px 0; }   /* stays put while the home screen scrolls */
   .figure { height: auto; width: 108vw; bottom: 0; opacity: .9; filter: blur(9px); }   /* phones: the home-screen illustration is soft, like an iOS wallpaper behind apps */
+  .figure img { width: 100%; height: auto; }
   .icons {
     position: relative; inset: auto; min-height: 100%;
     display: grid; grid-template-columns: repeat(2, 1fr); align-content: start;
@@ -780,10 +789,10 @@ button { font: inherit; }
   .mac-btn { color: rgba(255,255,255,.9); background: #5b5b5e; box-shadow: 0 0 0 .5px rgba(0,0,0,.5), inset 0 .5px 0 rgba(255,255,255,.18), 0 .5px 2px rgba(0,0,0,.3); }
   .mac-btn:active { background: #6e6e72; }
 
-  /* desktop: a medium-grey wallpaper; the figure is a cut-out PNG here (see index.html), so no multiply blend */
+  /* desktop: a medium-grey wallpaper */
   .desktop { background: #48484c; }
   .wallpaper { background: linear-gradient(180deg, #5e5e63 0%, #4f4f54 45%, #414145 100%); }
-  .figure { mix-blend-mode: normal; opacity: .92; }
+  .figure { opacity: .92; }
   .thumb { border-color: #3a3a3c; background: #2c2c2e; box-shadow: 0 6px 16px rgba(0,0,0,.45), 0 0 0 .5px rgba(255,255,255,.08); }
   .icon:hover .thumb-wrap, .icon.selected .thumb-wrap, .icon:focus-visible .thumb-wrap { background: rgba(255,255,255,.12); }
   .label { text-shadow: 0 1px 2px rgba(0,0,0,.8), 0 0 12px rgba(0,0,0,.4); }
