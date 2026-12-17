@@ -329,6 +329,8 @@ const PHOTOS_WIDGET = {
 const PAINT = {
   show: true, opacity: 0.5, color: "#e5392b", brush: "round", size: 18, minSize: 2, maxSize: 80,
   collect: true, notice: "Paintings left on this desktop are shared with {name}.",
+  // the handwritten hint above the paint kit (one line each); it fades away at the visitor's first stroke
+  hint: ["This desktop is your canvas!", "Drag anywhere to paint.", "Colours & brushes here"],
 };
 
 // Notes widget on the desktop (like the macOS Notes widget; not shown on phones). One row per note — a click
@@ -1940,6 +1942,7 @@ function paintDesktop() {
   if (!P?.show || !wp) return;
   const st = { color: P.color, brush: P.brush, size: P.size };
   let syncHistory = () => {};               // set once the Undo / Redo buttons exist
+  let hint = null;                          // the "you can paint here" note (see PAINT.hint), until the first stroke
 
   // two canvases: the painting, and the marker stroke being drawn (shown lighter, added to the painting at the end)
   const canvas = document.createElement("canvas"), live = document.createElement("canvas");
@@ -1959,6 +1962,7 @@ function paintDesktop() {
   const redraw = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); strokes.forEach(replay); };
 
   const begin = (p) => {
+    dropHint();
     cur = { brush: st.brush, color: st.color, size: st.size * dpr, seed: (Math.random() * 2 ** 32) >>> 0, pts: [p], last: p };
     if (cur.brush === "spray") {
       cur.rand = seeded(cur.seed); puff(cur, p); spot = p;
@@ -2253,6 +2257,62 @@ function paintDesktop() {
   restore();
   $(".pk-save", kit).addEventListener("click", () => saveDesktopImage($(".pk-save span", kit)));
 
+  // The hint (PAINT.hint): a note "written" on the desktop just above the paint kit, under the Notes widget, with an
+  // arrow down to the kit. It writes itself in once the desktop is open and fades away at the first stroke — and stays
+  // away on later visits once they've painted. Not on phones, in snapshot mode, or where there isn't room for it.
+  const HINT_KEY = "paint-hint-done";
+  const hintDone = () => { try { return localStorage.getItem(HINT_KEY) === "1"; } catch { return false; } };
+  if (P.hint?.length && !SNAPSHOT && !strokes.length && !hintDone()) {
+    hint = document.createElement("div");
+    hint.className = "paint-hint";
+    hint.innerHTML = P.hint.map((t, i) => `<span class="ph-line" style="--i:${i}">${esc(t)}</span>`).join("") +
+      `<svg class="ph-arrow" aria-hidden="true"><path/></svg>`;
+    icons.append(hint);
+    placeHint();
+    addEventListener("resize", placeHint);
+    document.fonts?.ready.then(placeHint);
+    whenUnlocked(() => setTimeout(() => hint?.classList.add("in"), 600));
+  }
+
+  function placeHint() {
+    if (!hint) return;
+    // Sits just above the kit, in the gap under the Notes widget, with an arrow from the end of the last line down to
+    // the brushes. Layout positions (offset*), not the on-screen box, so the widgets' entrance animation can't throw
+    // it off.
+    const notes = $(".notes-widget"), wrapTop = icons.getBoundingClientRect().top, kitTop = kit.getBoundingClientRect().top - wrapTop;
+    const left = notes ? notes.offsetLeft + 8 : kit.offsetLeft, width = notes ? notes.offsetWidth - 16 : 250;
+    const ceiling = notes ? notes.offsetTop + notes.offsetHeight + 16 : kitTop - 220, DROP = 30;   // room left for the arrow
+    const room = kitTop - DROP - ceiling;
+    const lines = [...hint.querySelectorAll(".ph-line")];
+    Object.assign(hint.style, { left: `${left}px`, width: `${width}px` });
+    hint.hidden = false;                     // (measured while showing)
+    // the biggest handwriting (26px down to 16px) whose lines fit across and fit the height
+    let size = 26;
+    const fits = () => lines.every((l) => l.offsetWidth <= width - 24) && hint.offsetHeight <= room;
+    do { hint.style.fontSize = `${size}px`; } while (!fits() && --size >= 16);
+    if (isMobile() || size < 16) { hint.hidden = true; return; }
+    const top = kitTop - DROP - hint.offsetHeight;
+    hint.style.top = `${top}px`;
+    // the arrow: a curl from just past the last line down to between the paint can and the brush
+    const last = lines[lines.length - 1], brush = kit.querySelectorAll(".pk-btn")[1] || kit;
+    const sx = last.offsetLeft + last.offsetWidth + 8, sy = last.offsetTop + last.offsetHeight * 0.5;
+    const ex = kit.offsetLeft + brush.offsetLeft + brush.offsetWidth * 0.2 - left, ey = kitTop - top + 2;
+    const cx = Math.max(sx, ex) + 14, cy = ey - 2;
+    const a = Math.atan2(ey - cy, ex - cx), head = (t) => `${ex + 9 * Math.cos(a + t)} ${ey + 9 * Math.sin(a + t)}`;
+    const path = hint.querySelector(".ph-arrow path");
+    // one unbroken line (the head retraces through the tip), so it draws itself in order
+    path.setAttribute("d", `M${sx} ${sy}Q${cx} ${cy} ${ex} ${ey}L${head(Math.PI - 0.6)}L${ex} ${ey}L${head(Math.PI + 0.6)}`);
+    hint.style.setProperty("--len", Math.ceil(path.getTotalLength?.() || 200));
+  }
+  function dropHint() {
+    if (!hint) return;
+    try { localStorage.setItem(HINT_KEY, "1"); } catch {}
+    const h = hint;
+    hint = null;
+    h.classList.add("gone");
+    setTimeout(() => h.remove(), 800);
+  }
+
   // Snapshot mode: the gallery calls snapshotDesktop(painting, scale) to get a picture of the whole desktop with that
   // painting on it — the portrait the visitor had, and the clock set to when they painted.
   if (SNAPSHOT) window.snapshotDesktop = async (p, scale = 1) => {
@@ -2305,7 +2365,7 @@ async function captureDesktop(scale = Math.min(devicePixelRatio || 1, 2)) {
   const lib = await screenshotLib, root = document.documentElement;
   root.classList.add("snapshot");            // no animations or transitions while the picture is taken (styles.css)
   try {
-    const skip = ".paint-ring, .paint-pop, .notif-stack, .nc, .cc, .menu, .lock, .dock-tip, noscript, script";
+    const skip = ".paint-ring, .paint-pop, .paint-hint, .notif-stack, .nc, .cc, .menu, .lock, .dock-tip, noscript, script";
     const blob = await lib.domToBlob(document.body, {
       width: innerWidth, height: innerHeight, scale, backgroundColor: "#f4f4f4",
       filter: (node) => !(node instanceof Element && node.matches(skip)),

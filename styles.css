@@ -216,7 +216,7 @@ button { font: inherit; }
 }
 .figure {
   /* zoomed in: taller than the screen, its lower part below the bottom edge, so the head and shoulders fill the middle */
-  --fig-h: min(90vh, 1250px);
+  --fig-h: min(82vh, 1140px);
   position: absolute; left: 50%; bottom: calc(var(--fig-h) * -.05);
   height: var(--fig-h); width: auto; max-width: none;
   transform: translateX(-50%);
@@ -305,6 +305,25 @@ button { font: inherit; }
 }
 .pk-save:hover { background: #0a6ee0; }
 .pk-save svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* the hint above the paint kit (script.js → PAINT.hint): handwritten in a darker shade of the wall, it writes itself
+   in line by line, the arrow draws itself down to the paint kit, and it fades away at the first stroke */
+.paint-hint {
+  position: absolute; z-index: 0; pointer-events: none; user-select: none; -webkit-user-select: none;
+  font-family: "Caveat Brush", "Bradley Hand", cursive; line-height: 1.02; color: rgba(0,0,0,.3);
+  transform: rotate(-2deg); transform-origin: left bottom; transition: opacity .6s ease, filter .6s ease;
+}
+.paint-hint[hidden] { display: none; }
+.ph-line { display: block; width: fit-content; white-space: nowrap; margin-bottom: .1em; clip-path: inset(-30% 100% -30% -5%); transition: clip-path .85s cubic-bezier(.55,0,.35,1) calc(var(--i) * .7s); }
+.ph-line:first-child { font-size: 1.18em; color: rgba(0,0,0,.36); }
+.paint-hint.in .ph-line { clip-path: inset(-30% -8% -30% -5%); }
+.ph-arrow {
+  position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible;
+  fill: none; stroke: rgba(0,0,0,.3); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: var(--len, 200); stroke-dashoffset: var(--len, 200); transition: stroke-dashoffset .8s ease 2.2s;
+}
+.paint-hint.in .ph-arrow { stroke-dashoffset: 0; }
+.paint-hint.gone { opacity: 0; filter: blur(6px); }
+@media (prefers-reduced-motion: reduce) { .ph-line, .ph-arrow { transition: none; } }
 .pk-note { margin: -2px 0 0; font-size: 11px; line-height: 1.35; color: rgba(0,0,0,.48); text-align: center; }
 /* while "Save as image" takes its picture: everything still, as it is on screen (script.js → saveDesktopImage) */
 .snapshot *, .snapshot *::before, .snapshot *::after { animation: none !important; transition: none !important; }

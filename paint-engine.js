@@ -76,10 +76,10 @@ const PaintEngine = (() => {
   };
 
   // Where the portrait sits in the wallpaper (screen pixels), for a screen of vw × vh. Mirrors styles.css:
-  // .wallpaper { inset: -40px } and .figure { --fig-h: min(90vh, 1250px); bottom: -5% of it; centred }.
+  // .wallpaper { inset: -40px } and .figure { --fig-h: min(82vh, 1140px); bottom: -5% of it; centred }.
   const WALL_PAD = 40, FIG_RATIO = 686 / 768;
   const figureBox = (vw, vh) => {
-    const H = vh + WALL_PAD * 2, W = vw + WALL_PAD * 2, fh = Math.min(vh * 0.9, 1250), fw = fh * FIG_RATIO;
+    const H = vh + WALL_PAD * 2, W = vw + WALL_PAD * 2, fh = Math.min(vh * 0.82, 1140), fw = fh * FIG_RATIO;
     return { x: (W - fw) / 2, y: H + fh * 0.05 - fh, w: fw, h: fh, W, H };
   };
 
