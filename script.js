@@ -337,7 +337,8 @@ const PAINT = {
 // front — and the front ones settle on the portrait's head and shoulders, piling up where it's flat enough and
 // sliding off where it's steep. Changing the clothes shakes it all off, and it starts settling again.
 //   amount: how much snow (1 = normal, 0.5 = half)   depth: the deepest it piles, as a share of the portrait's height
-const SNOW = { show: true, amount: 1, depth: 0.018 };
+//   portrait: which portrait (in WALLPAPERS, 1 = first) the desktop opens with while the snow is on — 2 = the black hoodie
+const SNOW = { show: true, amount: 1, depth: 0.018, portrait: 2 };
 
 // Notes widget on the desktop (like the macOS Notes widget; not shown on phones). One row per note — a click
 // opens the Notes app on that note. note = the note's title in NOTES below; label = what the row says.
@@ -1881,7 +1882,15 @@ function wallpaperSwitcher() {
   };
   const preload = (i) => { const w = WALLPAPERS[i % WALLPAPERS.length]; new Image().src = w.image; new Image().src = w.mask; };
   let at = 0, busy = false, closing = false;
-  addEventListener("load", () => setTimeout(() => preload(1), 1500));
+  // winter (SNOW on): open on the winter portrait instead — swapped before it has loaded, so the first one never shows
+  const winter = SNOW.show && SNOW.portrait > 1 && WALLPAPERS[SNOW.portrait - 1];
+  if (winter && !SNAPSHOT) {
+    at = SNOW.portrait - 1;
+    const img = fig.querySelector("img");
+    img.src = winter.image;
+    img.style.webkitMaskImage = img.style.maskImage = `url("${winter.mask}")`;
+  }
+  addEventListener("load", () => setTimeout(() => preload(at + 1), 1500));
   // capture on window runs before the menus' own close-on-pointerdown, so this still sees them open
   addEventListener("pointerdown", () => { closing = !!openMenu || !!$(".widget.expanded") || !!$(".paint-pop:not([hidden])"); }, true);
   desktop.addEventListener("click", async (e) => {
