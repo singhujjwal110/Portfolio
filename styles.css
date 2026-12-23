@@ -207,12 +207,12 @@ button { font: inherit; }
 .mac-btn.primary:active { background: linear-gradient(#0a6cff, #005ad6); }
 
 /* ---------- Desktop ---------- */
-.desktop { position: fixed; inset: 0; overflow: hidden; background: #f4f4f4; }
+.desktop { position: fixed; inset: 0; overflow: hidden; background: #dde3ea; }
 /* Live wallpaper: a layer a little bigger than the screen that drifts opposite to the mouse
    (script.js → liveWallpaper). */
 .wallpaper {
   position: absolute; inset: -40px; will-change: transform;
-  background: linear-gradient(180deg, #ffffff 0%, #f4f4f4 45%, #e4e4e4 100%);
+  background: linear-gradient(180deg, #eaeef3 0%, #dde3ea 45%, #ccd4de 100%);   /* a soft winter grey, so the snow shows */
 }
 .figure {
   /* zoomed in: taller than the screen, its lower part below the bottom edge, so the head and shoulders fill the middle */
@@ -239,6 +239,10 @@ button { font: inherit; }
    opacity (PAINT.opacity, 50%) so the paint is never more opaque than that. */
 .paint-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: filter .45s ease; }
 .desktop.has-window .paint-canvas { filter: blur(10px); }
+/* the snow (script.js → snowfall): one canvas behind the portrait, one in front; neither takes clicks */
+.snow-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: filter .45s ease; }
+.desktop.has-window .snow-canvas { filter: blur(10px); }
+@media (max-width: 700px) { .snow-canvas { display: none; } }
 .desktop.painting, .desktop.painting .icons { cursor: crosshair; }
 /* the brush outline that follows the mouse */
 .paint-ring {

@@ -333,6 +333,12 @@ const PAINT = {
   hint: ["This desktop is your canvas!", "Drag anywhere to paint.", "Colours & brushes here"],
 };
 
+// Snowfall (computers only): snow drifts down the desktop — small far-off flakes behind the portrait, bigger ones in
+// front — and the front ones settle on the portrait's head and shoulders, piling up where it's flat enough and
+// sliding off where it's steep. Changing the clothes shakes it all off, and it starts settling again.
+//   amount: how much snow (1 = normal, 0.5 = half)   depth: the deepest it piles, as a share of the portrait's height
+const SNOW = { show: true, amount: 1, depth: 0.018 };
+
 // Notes widget on the desktop (like the macOS Notes widget; not shown on phones). One row per note — a click
 // opens the Notes app on that note. note = the note's title in NOTES below; label = what the row says.
 // It sits under the Vector Portraits widget (see stackWidgets).
@@ -1886,6 +1892,7 @@ function wallpaperSwitcher() {
     const mask = new Image(); mask.src = w.mask;
     await Promise.all([next.decode(), mask.decode()].map((p) => p.catch(() => {})));   // ready first, so no blank frame
     old.replaceWith(next);
+    document.dispatchEvent(new CustomEvent("wallpaper:change", { detail: { mask: w.mask } }));   // (the snow shakes off)
     trackEvent("Wallpaper changed");
     preload(at + 1);
     busy = false;
@@ -2367,7 +2374,7 @@ async function captureDesktop(scale = Math.min(devicePixelRatio || 1, 2)) {
   try {
     const skip = ".paint-ring, .paint-pop, .paint-hint, .notif-stack, .nc, .cc, .menu, .lock, .dock-tip, noscript, script";
     const blob = await lib.domToBlob(document.body, {
-      width: innerWidth, height: innerHeight, scale, backgroundColor: "#f4f4f4",
+      width: innerWidth, height: innerHeight, scale, backgroundColor: "#dde3ea",
       filter: (node) => !(node instanceof Element && node.matches(skip)),
     });
     if (!blob) throw new Error("no image");
@@ -2421,6 +2428,209 @@ function liveWallpaper() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/* ---------- Snowfall (settings: SNOW at the top) ---------- */
+// Two canvases inside the wallpaper (so they drift with it): one behind the portrait for the far-off flakes, one in
+// front for the near ones. The portrait's outline comes from its mask PNG: per 2px column, how far down its top edge
+// is. A front flake that crosses that edge (plus the snow already there) settles; settled snow then slides down
+// to a lower neighbouring column while the slope is steeper than about 35°, so it only builds up on the crown of the
+// head and the shoulders, and runs off the sides.
+function snowfall() {
+  const S = SNOW, wp = $("#wallpaper"), fig = $("#figure");
+  if (!S.show || !wp || !fig || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const back = document.createElement("canvas"), front = document.createElement("canvas");
+  back.className = front.className = "snow-canvas";
+  fig.before(back);
+  fig.after(front);
+  const bx = back.getContext("2d"), fx = front.getContext("2d");
+
+  // the flake: a soft white dot with a glow
+  const sprite = document.createElement("canvas");
+  sprite.width = sprite.height = 32;
+  const sg = sprite.getContext("2d"), grad = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.45, "rgba(255,255,255,.97)");
+  grad.addColorStop(0.6, "rgba(235,241,248,.6)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  sg.fillStyle = grad;
+  sg.fillRect(0, 0, 32, 32);
+
+  const COL = 2, TALUS = 1.7;              // column width (px); the steepest a pile holds: 1.7px down per 2px across (~40°)
+  let W = 0, H = 0, dpr = 1, f = null, surf = new Float32Array(0), depth = new Float32Array(0), maxDepth = 12;
+  let flakesB = [], flakesF = [], bits = [], mask = null, running = false;
+  const masks = new Map();
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const flake = (near, anyY) => {
+    const r = near ? rand(2.6, 4.8) : rand(1.3, 2.6);
+    return { x: rand(-20, W + 20), y: anyY ? rand(-H * 0.1, H) : rand(-60, -8), r, vy: (near ? 0.45 : 0.25) + r * 0.14 + rand(0, 0.2),
+             phase: rand(0, 6.3), sway: rand(0.15, 0.5), freq: rand(0.0006, 0.0014) };
+  };
+
+  // the portrait's top edge, per column, from its mask (Infinity where there's no portrait)
+  const loadMask = (url) => {
+    if (masks.has(url)) return Promise.resolve(masks.get(url));
+    return new Promise((res) => {
+      const m = new Image();
+      m.onload = () => {
+        const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
+        c.width = m.naturalWidth; c.height = m.naturalHeight; x.drawImage(m, 0, 0);
+        const a = x.getImageData(0, 0, c.width, c.height).data, top = new Float32Array(c.width).fill(Infinity);
+        for (let col = 0; col < c.width; col++) for (let row = 0; row < c.height - 1; row++)
+          if (a[(row * c.width + col) * 4 + 3] > 140 && a[((row + 1) * c.width + col) * 4 + 3] > 140) { top[col] = row / c.height; break; }
+        const out = { w: c.width, top };
+        masks.set(url, out); res(out);
+      };
+      m.onerror = () => res(null);
+      m.src = url;
+    });
+  };
+  const outline = () => {
+    const cols = f ? Math.ceil(f.w / COL) : 0;
+    surf = new Float32Array(cols).fill(Infinity);
+    if (mask) for (let c = 0; c < cols; c++) {
+      const t = mask.top[Math.min(mask.w - 1, Math.floor((c * COL + COL / 2) / f.w * mask.w))];
+      surf[c] = t === Infinity ? Infinity : f.y + t * f.h;
+    }
+    depth = new Float32Array(cols);
+  };
+
+  const size = () => {
+    W = innerWidth + PaintEngine.WALL_PAD * 2; H = innerHeight + PaintEngine.WALL_PAD * 2;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    for (const [cv, cx] of [[back, bx], [front, fx]]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    f = PaintEngine.figureBox(innerWidth, innerHeight);
+    maxDepth = f.h * S.depth;
+    const area = W * H * (S.amount || 0);
+    flakesB = Array.from({ length: Math.round(area / 11000) }, () => flake(false, true));
+    flakesF = Array.from({ length: Math.round(area / 20000) }, () => flake(true, true));
+    outline();
+  };
+
+  // settled snow slides down to the lower neighbour while the step to it is steeper than TALUS; off the portrait's
+  // edge it falls away
+  const top = (c) => (c < 0 || c >= surf.length ? Infinity : surf[c] - depth[c]);
+  const settle = (c) => {
+    for (let k = 0; k < 300; k++) {
+      const t = top(c), l = top(c - 1) - t, r = top(c + 1) - t;
+      const n = l > r ? c - 1 : c + 1, drop = Math.max(l, r);
+      if (!(drop > TALUS) || depth[c] <= 0.01) break;
+      const tn = top(n);
+      if (tn === Infinity) { spill(c, depth[c] * 0.5); depth[c] *= 0.5; break; }
+      const move = Math.min(depth[c], (drop - TALUS) / 2 + 0.01);
+      depth[c] -= move; depth[n] += move; c = n;
+    }
+    if (depth[c] > maxDepth) depth[c] = maxDepth;
+  };
+  const land = (c, r) => {
+    const amt = r * 7;
+    for (const [d, share] of [[-2, 0.12], [-1, 0.22], [0, 0.32], [1, 0.22], [2, 0.12]]) {
+      const n = c + d;
+      if (n >= 0 && n < surf.length && surf[n] !== Infinity) { depth[n] += amt * share; settle(n); }
+    }
+  };
+  // loose snow: little bits that tumble off (when it runs off an edge, or is shaken off)
+  const spill = (c, amt) => {
+    for (let i = 0; i < Math.min(4, amt); i++) bits.push({ x: f.x + c * COL + rand(-2, 2), y: top(c) - rand(0, 3), vx: rand(-0.6, 0.6), vy: rand(-0.4, 0.3), r: rand(1, 2.4) });
+  };
+  const shakeOff = () => {
+    for (let c = 0; c < surf.length; c += 2) {
+      if (depth[c] < 0.6 || bits.length > 900) continue;
+      for (let i = 0; i < Math.min(4, depth[c] / 2); i++)
+        bits.push({ x: f.x + c * COL + rand(-2, 2), y: surf[c] - rand(0, depth[c]), vx: rand(-1.4, 1.4), vy: rand(-2.2, -0.4), r: rand(1.2, 3) });
+    }
+    depth.fill(0);
+  };
+
+  const drawFlake = (cx, p) => { const s = p.r * 3; cx.drawImage(sprite, p.x - s / 2, p.y - s / 2, s, s); };
+  const drawPile = () => {
+    // runs of columns with snow; the top edge softened a little so it looks like snow rather than a graph
+    const n = surf.length, smooth = new Float32Array(n);
+    for (let c = 0; c < n; c++) {
+      let sum = 0, cnt = 0;
+      for (let d = -2; d <= 2; d++) { const k = c + d; if (k >= 0 && k < n && depth[k] > 1) { sum += depth[k]; cnt++; } }
+      smooth[c] = depth[c] > 1 ? sum / Math.max(cnt, 1) : 0;   // (a dusting thinner than 1px doesn't show yet)
+    }
+    // three passes over the same runs: the snow, a blue-grey shade along its base, a faint line along its top
+    const area = new Path2D(), base = new Path2D(), edge = new Path2D();
+    for (let c = 0; c < n; c++) {
+      if (!smooth[c]) continue;
+      const start = c;
+      while (c + 1 < n && smooth[c + 1]) c++;
+      const x = (k) => f.x + k * COL + COL / 2;
+      area.moveTo(x(start), surf[start] + 1.5); base.moveTo(x(start), surf[start] + 1.5);
+      edge.moveTo(x(start), surf[start] - smooth[start]);
+      for (let k = start; k <= c; k++) {
+        const t = surf[k] - smooth[k];
+        area.lineTo(x(k), t); edge.lineTo(x(k), t);
+        base.lineTo(x(k), Math.max(t, surf[k] - Math.min(4, smooth[k] * 0.45)));
+      }
+      for (let k = c; k >= start; k--) { area.lineTo(x(k), surf[k] + 1.5); base.lineTo(x(k), surf[k] + 1.5); }
+      area.closePath(); base.closePath();
+    }
+    fx.save();
+    fx.shadowColor = "rgba(60,80,115,.35)"; fx.shadowBlur = 4; fx.shadowOffsetY = 1.5;
+    fx.fillStyle = "#fdfeff";
+    fx.fill(area);
+    fx.restore();
+    fx.fillStyle = "rgba(196,210,230,.75)";
+    fx.fill(base);
+    fx.strokeStyle = "rgba(125,145,178,.5)"; fx.lineWidth = 1; fx.lineJoin = "round";
+    fx.stroke(edge);
+  };
+
+  let last = 0;
+  const frame = (t) => {
+    const dt = Math.min(3, (t - (last || t)) / 16.67);
+    last = t;
+    const wind = Math.sin(t * 0.00011) * 0.25;
+    bx.clearRect(0, 0, W, H); fx.clearRect(0, 0, W, H);
+    for (const p of flakesB) {
+      p.y += p.vy * dt; p.x += (wind + Math.sin(t * p.freq + p.phase) * p.sway) * dt;
+      if (p.y > H + 10) Object.assign(p, flake(false));
+      drawFlake(bx, p);
+    }
+    // the fine snow you can't see falling still settles: a light dusting on a few columns every frame
+    for (let i = 0, n = surf.length / 90 * (S.amount || 0) * dt; i < n; i++) {
+      const c = Math.floor(Math.random() * surf.length);
+      if (surf[c] !== Infinity) { depth[c] += 0.16; settle(c); }
+    }
+    drawPile();
+    for (const p of flakesF) {
+      const py = p.y;
+      p.y += p.vy * dt; p.x += (wind + Math.sin(t * p.freq + p.phase) * p.sway) * dt * 1.3;
+      const c = Math.floor((p.x - f.x) / COL), tc = top(c);
+      if (tc !== Infinity && py < tc && p.y >= tc) { land(c, p.r); Object.assign(p, flake(true)); continue; }
+      if (p.y > H + 10) Object.assign(p, flake(true));
+      drawFlake(fx, p);
+    }
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const b = bits[i];
+      b.vy += 0.12 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.y > H + 10) { bits.splice(i, 1); continue; }
+      drawFlake(fx, b);
+    }
+    if (running) requestAnimationFrame(frame);
+  };
+  const start = () => { if (!running && !isMobile()) { running = true; last = 0; requestAnimationFrame(frame); } };
+
+  size();
+  const url = (fig.querySelector("img")?.style.maskImage || "").match(/url\(["']?(.*?)["']?\)/)?.[1];
+  if (url) loadMask(url).then((m) => { mask = m; outline(); });
+  document.addEventListener("wallpaper:change", ({ detail }) => {
+    shakeOff();
+    loadMask(detail.mask).then((m) => { mask = m; outline(); });
+  });
+  let resizing = 0;
+  addEventListener("resize", () => {
+    cancelAnimationFrame(resizing);
+    resizing = requestAnimationFrame(() => {
+      size();
+      if (isMobile()) running = false; else start();
+    });
+  });
+  // starts once the desktop is open and the portrait has risen into place
+  whenUnlocked(() => setTimeout(start, 1200));
 }
 
 /* =========================================================
@@ -2677,3 +2887,4 @@ renderDock();
 if (!SNAPSHOT) liveWallpaper();
 wallpaperSwitcher();
 paintDesktop();
+if (!SNAPSHOT) snowfall();

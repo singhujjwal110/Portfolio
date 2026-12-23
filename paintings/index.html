@@ -26,7 +26,7 @@
     main { padding: 24px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
     .card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06); }
-    .card canvas { display: block; width: 100%; height: auto; background: #f4f4f4; cursor: zoom-in; }
+    .card canvas { display: block; width: 100%; height: auto; background: #dde3ea; cursor: zoom-in; }
     .info { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
     .info .meta { flex: 1; min-width: 0; font-size: 12.5px; color: rgba(0,0,0,.55); }
     .info .meta b { display: block; font-size: 13.5px; color: #1d1d1f; font-weight: 600; }
@@ -124,7 +124,7 @@
       c.scale(scale, scale);
       // the wallpaper gradient (styles.css → .wallpaper), which starts 40px above the screen
       const g = c.createLinearGradient(0, -pad, 0, p.vh + pad);
-      g.addColorStop(0, "#ffffff"); g.addColorStop(0.45, "#f4f4f4"); g.addColorStop(1, "#e4e4e4");
+      g.addColorStop(0, "#eaeef3"); g.addColorStop(0.45, "#dde3ea"); g.addColorStop(1, "#ccd4de");
       c.fillStyle = g; c.fillRect(0, 0, p.vw, p.vh);
       // the painting (its canvas covers the wallpaper, 40px bigger than the screen on each side)
       c.globalAlpha = p.opacity || E.OPACITY;
