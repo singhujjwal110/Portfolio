@@ -778,9 +778,6 @@ button { font: inherit; }
   .mb-left { display: none; }
   .desktop { overflow-y: auto; }
   .wallpaper { position: fixed; inset: -16px 0; }   /* stays put while the home screen scrolls */
-  /* phones keep the original white wall (computers: the winter grey above); their snow is tinted to show on it */
-  .desktop { background: #f4f4f4; }
-  .wallpaper { background: linear-gradient(180deg, #ffffff 0%, #f4f4f4 45%, #e4e4e4 100%); }
   .figure { display: none; }   /* phones: no portrait behind the apps, just the falling snow (script.js → snowfall) */
   .icons {
     position: relative; inset: auto; min-height: 100%;
