@@ -779,6 +779,9 @@ button { font: inherit; }
   .mb-left { display: none; }
   .desktop { overflow-y: auto; }
   .wallpaper { position: fixed; inset: -16px 0; }   /* stays put while the home screen scrolls */
+  /* phones have no snow, so they keep the original white wall (computers: the winter grey above) */
+  .desktop { background: #f4f4f4; }
+  .wallpaper { background: linear-gradient(180deg, #ffffff 0%, #f4f4f4 45%, #e4e4e4 100%); }
   .figure { height: auto; width: 108vw; bottom: 0; opacity: .9; filter: blur(9px); }   /* phones: the home-screen illustration is soft, like an iOS wallpaper behind apps */
   .figure img { width: 100%; height: auto; }
   .icons {
