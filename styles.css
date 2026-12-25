@@ -852,10 +852,10 @@ button { font: inherit; }
    "and (max-width: 0px)" from the "@media (prefers-color-scheme: dark)" line further down, and in index.html set
    <meta name="color-scheme" content="light dark" />.
    ========================================================= */
-/* ---------- Lock screen (computers, once per visit; script.js → lockScreen) ----------
+/* ---------- Lock screen (once per visit, computers and phones; script.js → lockScreen) ----------
    A light peach (#fee8d2, half-way between #fdd1a5 and white) veil at 90% over the blurred desktop, in light and
    dark mode. The US logo animation plays, moves up, then the
-   name rises in; the clock and the "user" pill follow. A click or any key unlocks. */
+   name rises in; the clock and the "user" pill follow. A click or any key unlocks; on phones, a swipe up or a tap. */
 .lock {
   position: fixed; inset: 0; z-index: 5000; display: none;
   flex-direction: column; align-items: center;
@@ -898,7 +898,22 @@ html.locked body { overflow: hidden; }
 }
 .lock-caret { width: 1.5px; height: 16px; margin-left: 2px; background: currentColor; animation: lock-blink 1s steps(2, start) infinite; }
 @keyframes lock-blink { to { visibility: hidden; } }
-@media (max-width: 700px) { html.locked .lock { display: none; } }   /* computers only */
+/* the swipe-up bar + nudging arrow at the bottom: phones only */
+.lock-swipe { display: none; position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); flex-direction: column; align-items: center; gap: 10px; pointer-events: none; color: rgba(0, 0, 0, .42); }
+.lock-swipe svg { width: 22px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; animation: lock-nudge 1.6s ease-in-out infinite; }
+.lock-swipe::after { content: ""; width: 134px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, .3); }
+@keyframes lock-nudge { 0%, 100% { transform: translateY(3px); opacity: .45; } 50% { transform: translateY(-3px); opacity: 1; } }
+/* phones: the name stacked between the two labels, the bar at the bottom; the screen is dragged up by a finger
+   (script.js), so the browser mustn't scroll or zoom it */
+@media (max-width: 700px) {
+  .lock { touch-action: none; will-change: transform; }
+  .lock-row { grid-template-columns: 1fr; justify-items: center; gap: 16px; }
+  .lock-side { font-size: 15px; }
+  .lock-side i { display: none; }
+  .lock-name { font-size: min(16vw, 8.5vh); }
+  .lock-user { margin-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .lock-swipe { display: flex; }
+}
 
 @media (prefers-color-scheme: dark) and (min-width: 701px) and (max-width: 0px) {
   :root { --text: #f5f5f7; --muted: #a1a1a6; --line: #3a3a3c; color-scheme: dark; }

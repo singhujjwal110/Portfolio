@@ -11,14 +11,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Caveat+Brush&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <!-- Lock screen: on computers, once per visit (add ?lock to the address to see it again). Decided here, before
+  <!-- Lock screen: once per visit, on computers and phones (add ?lock to the address to see it again). Decided here, before
        the page paints, so the desktop never flashes first. The lock itself is built by script.js → lockScreen. -->
   <script>
     try {
       const q = new URLSearchParams(location.search);
       // ?snapshot: the private gallery's hidden copy of the desktop (script.js → SNAPSHOT) — no lock screen
       if (q.has("snapshot")) document.documentElement.classList.add("snapshot-mode");
-      else if (q.has("lock") || (!sessionStorage.getItem("lock-seen") && q.get("dev") !== "fast" && matchMedia("(min-width: 701px)").matches)) {
+      else if (q.has("lock") || (!sessionStorage.getItem("lock-seen") && q.get("dev") !== "fast")) {
         document.documentElement.classList.add("locked");
         // start loading the logo animation straight away (it's the first thing that plays)
         const pre = document.createElement("link");

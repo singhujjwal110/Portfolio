@@ -38,6 +38,7 @@ const LOCK_SCREEN = {
   left: "Visual Designer",
   right: "Based in New Delhi, India",
   messages: ["Hey there!", "Click anywhere to enter"],
+  phoneMessages: ["Hey there!", "Swipe up or tap to enter"],   // on phones, where it slides up like an iPhone's
 };
 
 // Desktop items. x / y = position in % of the screen (desktop only — phones use a grid).
@@ -2735,17 +2736,20 @@ function lockScreen() {
     <button class="lock-user" type="button" aria-label="Enter the portfolio">
       <img src="${esc(PROFILE.avatar)}" alt="" width="58" height="58" />
       <span class="lock-pill"><span class="lock-msg"></span><span class="lock-caret"></span></span>
-    </button>`;
+    </button>
+    <div class="lock-swipe" aria-hidden="true"><svg viewBox="0 0 22 12"><path d="M2 10l9-8 9 8"/></svg></div>`;
   const q = (sel) => lock.querySelector(sel), msg = q(".lock-msg");
+  const phone = matchMedia("(max-width: 700px)").matches;
+  const messages = (phone && L.phoneMessages) || L.messages;
 
   // typing in the pill: each message types out, waits, then deletes before the next (the last one stays)
   const timers = [];
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   const type = (i, at) => {
-    const text = L.messages[i];
+    const text = messages[i];
     if (text == null) return;
     [...text].forEach((_, k) => later(at + k * 55, () => { msg.textContent = text.slice(0, k + 1); }));
-    if (i === L.messages.length - 1) return;
+    if (i === messages.length - 1) return;
     const end = at + text.length * 55 + 1500;
     [...text].forEach((_, k) => later(end + k * 30, () => { msg.textContent = text.slice(0, text.length - k - 1); }));
     type(i + 1, end + text.length * 30 + 250);
@@ -2810,7 +2814,7 @@ function lockScreen() {
     if (!loaded) sheet.decode().then(() => drawFrame(last), () => {});   // slow connection: just show the logo when it arrives
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       if (loaded) drawFrame(last);
-      msg.textContent = L.messages.at(-1) || "";
+      msg.textContent = messages.at(-1) || "";
       return;
     }
     const ease = "cubic-bezier(.2,.8,.2,1)";
@@ -2841,6 +2845,7 @@ function lockScreen() {
     later(nameAt + 750 + n * 45 + 300, () => hover.sweep(1500));
     // 4. the photo + pill (which says hello first)
     play(".lock-user", [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 600, delay: 300 });
+    play(".lock-swipe", [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 900 });
     type(0, 700);
   };
   // wait for the logo animation and the name's font to load (up to 3 s; after that the rest plays anyway and the
@@ -2849,7 +2854,8 @@ function lockScreen() {
   Promise.race([Promise.all([sheet.decode(), font]).then(() => true), new Promise((r) => setTimeout(() => r(false), 3000))])
     .catch(() => false).then((loaded) => requestAnimationFrame(() => start(loaded)));
 
-  const unlock = (quick) => {
+  // fromY: how far it has already been dragged up (phones)
+  const unlock = (quick, fromY = 0) => {
     if (done) return;
     done = true;
     store.set("sessionStorage", "lock-seen", true);
@@ -2862,6 +2868,11 @@ function lockScreen() {
       document.dispatchEvent(new Event("lock:open"));
     };
     if (quick || matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    if (phone) {                             // phones: the whole screen slides up and away, like an iPhone's
+      lock.animate([{ transform: `translateY(${fromY}px)` }, { transform: "translateY(-100%)" }],
+        { duration: Math.max(260, 480 * (1 + fromY / innerHeight)), easing: "cubic-bezier(.25,.8,.25,1)", fill: "forwards" }).finished.then(finish);
+      return;
+    }
     lock.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: "ease", fill: "forwards" }).finished.then(finish);
     lock.querySelectorAll(".lock-logo, .lock-hero, .lock-user").forEach((el) =>
       el.animate([{}, { transform: "translateY(-30px) scale(.98)" }], { duration: 500, easing: "ease-in", fill: "forwards" }));
@@ -2874,10 +2885,35 @@ function lockScreen() {
     unlock();
   };
   addEventListener("keydown", onKey, true);
-  lock.addEventListener("click", () => unlock());
-  // made narrow (phone size): no lock screen there
-  const narrow = matchMedia("(max-width: 700px)");
-  narrow.addEventListener("change", () => { if (narrow.matches) unlock(true); });
+  // phones: the screen follows a finger dragged upwards; let go past ~12% of the screen (or flick up) and it slides
+  // away, otherwise it springs back. A tap slides it away too (the click below).
+  let drag = null, dragged = false;
+  lock.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" || done) return;
+    drag = { id: e.pointerId, y: e.clientY, t: performance.now(), dy: 0, v: 0 };
+    dragged = false;
+  });
+  lock.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.y, now = performance.now();
+    if (Math.abs(dy) > 8) dragged = true;
+    if (!dragged) return;
+    drag.v = (dy - drag.dy) / Math.max(1, now - drag.t);   // px per ms (negative = upwards)
+    drag.dy = dy; drag.t = now;
+    lock.style.transform = `translateY(${dy < 0 ? dy : dy * 0.25}px)`;   // downwards: only a little, with resistance
+  });
+  const release = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { dy, v } = drag;
+    drag = null;
+    if (!dragged) return;                    // a tap: the click does it
+    if (dy < -innerHeight * 0.12 || (v < -0.5 && dy < -20)) return unlock(false, dy);
+    lock.animate([{ transform: lock.style.transform }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.3,1.3,.5,1)" });
+    lock.style.transform = "";
+  };
+  lock.addEventListener("pointerup", release);
+  lock.addEventListener("pointercancel", release);
+  lock.addEventListener("click", () => { if (!dragged) unlock(); });
 }
 
 renderMenubar();
