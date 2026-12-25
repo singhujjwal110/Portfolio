@@ -242,7 +242,6 @@ button { font: inherit; }
 /* the snow (script.js → snowfall): one canvas behind the portrait, one in front; neither takes clicks */
 .snow-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: filter .45s ease; }
 .desktop.has-window .snow-canvas { filter: blur(10px); }
-@media (max-width: 700px) { .snow-canvas { display: none; } }
 .desktop.painting, .desktop.painting .icons { cursor: crosshair; }
 /* the brush outline that follows the mouse */
 .paint-ring {
@@ -779,11 +778,10 @@ button { font: inherit; }
   .mb-left { display: none; }
   .desktop { overflow-y: auto; }
   .wallpaper { position: fixed; inset: -16px 0; }   /* stays put while the home screen scrolls */
-  /* phones have no snow, so they keep the original white wall (computers: the winter grey above) */
+  /* phones keep the original white wall (computers: the winter grey above); their snow is tinted to show on it */
   .desktop { background: #f4f4f4; }
   .wallpaper { background: linear-gradient(180deg, #ffffff 0%, #f4f4f4 45%, #e4e4e4 100%); }
-  .figure { height: auto; width: 108vw; bottom: 0; opacity: .9; filter: blur(9px); }   /* phones: the home-screen illustration is soft, like an iOS wallpaper behind apps */
-  .figure img { width: 100%; height: auto; }
+  .figure { display: none; }   /* phones: no portrait behind the apps, just the falling snow (script.js → snowfall) */
   .icons {
     position: relative; inset: auto; min-height: 100%;
     display: grid; grid-template-columns: repeat(2, 1fr); align-content: start;

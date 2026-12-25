@@ -334,9 +334,10 @@ const PAINT = {
   hint: ["This desktop is your canvas!", "Drag anywhere to paint.", "Colours & brushes here"],
 };
 
-// Snowfall (computers only): snow drifts down the desktop — small far-off flakes behind the portrait, bigger ones in
-// front — and the front ones settle on the portrait's head and shoulders, piling up where it's flat enough and
-// sliding off where it's steep. Changing the clothes shakes it all off, and it starts settling again.
+// Snowfall: snow drifts down the desktop — small far-off flakes behind the portrait, bigger ones in
+// front — and on computers the front ones settle on the portrait's head and shoulders, piling up where it's flat enough and
+// sliding off where it's steep. Changing the clothes shakes it all off, and it starts settling again. Phones have
+// no portrait, so there it just falls (in a soft blue-grey, so it shows on their white wall).
 //   amount: how much snow (1 = normal, 0.5 = half)   depth: the deepest it piles, as a share of the portrait's height
 //   portrait: which portrait (in WALLPAPERS, 1 = first) the desktop opens with while the snow is on — 2 = the black hoodie
 const SNOW = { show: true, amount: 1, depth: 0.018, portrait: 2 };
@@ -2455,16 +2456,19 @@ function snowfall() {
   fig.after(front);
   const bx = back.getContext("2d"), fx = front.getContext("2d");
 
-  // the flake: a soft white dot with a glow
-  const sprite = document.createElement("canvas");
-  sprite.width = sprite.height = 32;
-  const sg = sprite.getContext("2d"), grad = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.45, "rgba(255,255,255,.97)");
-  grad.addColorStop(0.6, "rgba(235,241,248,.6)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  sg.fillStyle = grad;
-  sg.fillRect(0, 0, 32, 32);
+  // the flake: a soft white dot with a glow — or, on phones (white wall), a soft blue-grey one
+  const flakeSprite = (stops) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 32;
+    const g = c.getContext("2d"), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    stops.forEach(([at, colour]) => grad.addColorStop(at, colour));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 32, 32);
+    return c;
+  };
+  const white = flakeSprite([[0, "rgba(255,255,255,1)"], [0.45, "rgba(255,255,255,.97)"], [0.6, "rgba(235,241,248,.6)"], [1, "rgba(255,255,255,0)"]]);
+  const tinted = flakeSprite([[0, "rgba(176,193,216,.95)"], [0.45, "rgba(186,201,222,.85)"], [0.65, "rgba(200,212,229,.4)"], [1, "rgba(210,220,234,0)"]]);
+  let sprite = white, phone = false;
 
   const COL = 2, TALUS = 1.7;              // column width (px); the steepest a pile holds: 1.7px down per 2px across (~40°)
   let W = 0, H = 0, dpr = 1, f = null, surf = new Float32Array(0), depth = new Float32Array(0), maxDepth = 12;
@@ -2496,7 +2500,7 @@ function snowfall() {
     });
   };
   const outline = () => {
-    const cols = f ? Math.ceil(f.w / COL) : 0;
+    const cols = f && !phone ? Math.ceil(f.w / COL) : 0;          // phones: no portrait to settle on
     surf = new Float32Array(cols).fill(Infinity);
     if (mask) for (let c = 0; c < cols; c++) {
       const t = mask.top[Math.min(mask.w - 1, Math.floor((c * COL + COL / 2) / f.w * mask.w))];
@@ -2506,7 +2510,8 @@ function snowfall() {
   };
 
   const size = () => {
-    W = innerWidth + PaintEngine.WALL_PAD * 2; H = innerHeight + PaintEngine.WALL_PAD * 2;
+    W = wp.offsetWidth; H = wp.offsetHeight;                     // the wallpaper layer (a little bigger than the screen)
+    phone = isMobile(); sprite = phone ? tinted : white;
     dpr = Math.min(2, devicePixelRatio || 1);
     for (const [cv, cx] of [[back, bx], [front, fx]]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
     f = PaintEngine.figureBox(innerWidth, innerHeight);
@@ -2622,7 +2627,7 @@ function snowfall() {
     }
     if (running) requestAnimationFrame(frame);
   };
-  const start = () => { if (!running && !isMobile()) { running = true; last = 0; requestAnimationFrame(frame); } };
+  const start = () => { if (!running) { running = true; last = 0; requestAnimationFrame(frame); } };
 
   size();
   const url = (fig.querySelector("img")?.style.maskImage || "").match(/url\(["']?(.*?)["']?\)/)?.[1];
@@ -2636,7 +2641,7 @@ function snowfall() {
     cancelAnimationFrame(resizing);
     resizing = requestAnimationFrame(() => {
       size();
-      if (isMobile()) running = false; else start();
+      start();
     });
   });
   // starts once the desktop is open and the portrait has risen into place
